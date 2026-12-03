@@ -155,10 +155,7 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
 
-    widget.controller.submitGuess(
-      targetPlayerId: targetId,
-      guessValue: guess,
-    );
+    widget.controller.submitGuess(targetPlayerId: targetId, guessValue: guess);
     _guessController.clear();
   }
 
@@ -428,8 +425,8 @@ class _GameScreenState extends State<GameScreen> {
                                     color: p.isEliminated
                                         ? AppColors.danger
                                         : (isTurn
-                                            ? AppColors.gold
-                                            : AppColors.success),
+                                              ? AppColors.gold
+                                              : AppColors.success),
                                   ),
                                 ),
                                 if (match.cardsEnabled && !p.isEliminated)
@@ -457,7 +454,8 @@ class _GameScreenState extends State<GameScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: CardTray(
                       cards: me.cards,
-                      canUseActive: isMyTurn &&
+                      canUseActive:
+                          isMyTurn &&
                           !match.cardUsedThisTurn &&
                           match.pendingPrompt == null &&
                           match.shieldDuel == null,
@@ -487,147 +485,156 @@ class _GameScreenState extends State<GameScreen> {
                             style: TextStyle(color: AppColors.danger),
                           )
                         : (isMyTurn
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const Text(
-                                    'SUA VEZ DE CHUTAR!',
-                                    style: TextStyle(
-                                      color: AppColors.accent,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  if (aliveOpponents.length > 1) ...[
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
                                     const Text(
-                                      'Escolha o oponente:',
+                                      'SUA VEZ DE CHUTAR!',
                                       style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.textSecondary,
+                                        color: AppColors.accent,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: aliveOpponents.map((opp) {
-                                        final selected =
-                                            _selectedTargetId == opp.playerId;
-                                        final c =
-                                            AppColors.fromPlayerColor(opp.color);
-                                        return ChoiceChip(
-                                          selected: selected,
-                                          selectedColor: c,
-                                          label: Text(
-                                            opp.nick,
-                                            style: TextStyle(
-                                              color: selected
-                                                  ? AppColors.foregroundFor(
-                                                      opp.color,
-                                                    )
-                                                  : AppColors.textPrimary,
+                                    const SizedBox(height: 10),
+                                    if (aliveOpponents.length > 1) ...[
+                                      const Text(
+                                        'Escolha o oponente:',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: aliveOpponents.map((opp) {
+                                          final selected =
+                                              _selectedTargetId == opp.playerId;
+                                          final c = AppColors.fromPlayerColor(
+                                            opp.color,
+                                          );
+                                          return ChoiceChip(
+                                            selected: selected,
+                                            selectedColor: c,
+                                            label: Text(
+                                              opp.nick,
+                                              style: TextStyle(
+                                                color: selected
+                                                    ? AppColors.foregroundFor(
+                                                        opp.color,
+                                                      )
+                                                    : AppColors.textPrimary,
+                                              ),
                                             ),
-                                          ),
-                                          onSelected: (_) {
-                                            setState(() =>
-                                                _selectedTargetId = opp.playerId);
-                                          },
-                                        );
-                                      }).toList(),
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ] else if (aliveOpponents.length == 1) ...[
-                                    Text(
-                                      'Alvo: ${aliveOpponents.first.nick}',
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
+                                            onSelected: (_) {
+                                              setState(
+                                                () => _selectedTargetId =
+                                                    opp.playerId,
+                                              );
+                                            },
+                                          );
+                                        }).toList(),
                                       ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                  ],
-                                  if (match.cardsEnabled && me.hasLightning) ...[
-                                    _LightningNotice(),
-                                    const SizedBox(height: 10),
-                                    SizedBox(
-                                      height: 48,
-                                      child: FilledButton(
-                                        onPressed: () => _submitGuess(
-                                          match,
-                                          aliveOpponents,
-                                          lightning: true,
-                                        ),
-                                        child: const Text(
-                                          'CHUTAR ⚡',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                      const SizedBox(height: 12),
+                                    ] else if (aliveOpponents.length == 1) ...[
+                                      Text(
+                                        'Alvo: ${aliveOpponents.first.nick}',
+                                        style: const TextStyle(
+                                          color: AppColors.textSecondary,
                                         ),
                                       ),
-                                    ),
-                                  ] else
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _guessController,
-                                          keyboardType: TextInputType.number,
-                                          inputFormatters: [
-                                            FilteringTextInputFormatter.digitsOnly,
-                                          ],
-                                          decoration: InputDecoration(
-                                            labelText:
-                                                'Palpite (1-${match.maxRange})',
-                                            border: const OutlineInputBorder(),
-                                            isDense: true,
-                                          ),
-                                          onSubmitted: (_) => _submitGuess(
-                                            match,
-                                            aliveOpponents,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
+                                      const SizedBox(height: 10),
+                                    ],
+                                    if (match.cardsEnabled &&
+                                        me.hasLightning) ...[
+                                      _LightningNotice(),
+                                      const SizedBox(height: 10),
                                       SizedBox(
                                         height: 48,
                                         child: FilledButton(
                                           onPressed: () => _submitGuess(
                                             match,
                                             aliveOpponents,
+                                            lightning: true,
                                           ),
                                           child: const Text(
-                                            'CHUTAR',
+                                            'CHUTAR ⚡',
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
                                         ),
                                       ),
+                                    ] else ...[
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextField(
+                                              controller: _guessController,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .digitsOnly,
+                                              ],
+                                              decoration: InputDecoration(
+                                                labelText:
+                                                    'Palpite (1-${match.maxRange})',
+                                                border:
+                                                    const OutlineInputBorder(),
+                                                isDense: true,
+                                              ),
+                                              onSubmitted: (_) => _submitGuess(
+                                                match,
+                                                aliveOpponents,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          SizedBox(
+                                            height: 48,
+                                            child: FilledButton(
+                                              onPressed: () => _submitGuess(
+                                                match,
+                                                aliveOpponents,
+                                              ),
+                                              child: const Text(
+                                                'CHUTAR',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ],
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                children: [
-                                  const SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: SafeRiveAsset(
-                                      assetPath: GameAssets.sparkSpinner,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      'Aguardando jogada de ${currentPlayer.nick}...',
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
+                                  ],
+                                )
+                              : Row(
+                                  children: [
+                                    const SizedBox(
+                                      width: 44,
+                                      height: 44,
+                                      child: SafeRiveAsset(
+                                        assetPath: GameAssets.sparkSpinner,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              )),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'Aguardando jogada de ${currentPlayer.nick}...',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )),
                   ),
                 ),
 
@@ -643,7 +650,8 @@ class _GameScreenState extends State<GameScreen> {
                     padding: const EdgeInsets.all(16),
                     itemCount: match.history.length,
                     itemBuilder: (context, index) {
-                      final rec = match.history[match.history.length - 1 - index];
+                      final rec =
+                          match.history[match.history.length - 1 - index];
                       return _HistoryTile(record: rec, myId: myId);
                     },
                   ),
@@ -740,7 +748,9 @@ class _GameScreenState extends State<GameScreen> {
                               const SizedBox(
                                 width: 26,
                                 height: 26,
-                                child: SafeRiveAsset(assetPath: GameAssets.coin),
+                                child: SafeRiveAsset(
+                                  assetPath: GameAssets.coin,
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Text(
@@ -915,7 +925,8 @@ class _HistoryTile extends StatelessWidget {
         subtitle = 'MENOR que ${record.guessValue} (dica privada)';
         badgeColor = AppColors.gold;
       case GuessHint.exact:
-        subtitle = 'ACERTOU (${record.guessValue}) e eliminou ${record.targetNick}!';
+        subtitle =
+            'ACERTOU (${record.guessValue}) e eliminou ${record.targetNick}!';
         badgeColor = AppColors.success;
       case GuessHint.hidden:
         subtitle = 'Errou o palpite ${record.guessValue} (dica privada)';
@@ -941,10 +952,7 @@ class _HistoryTile extends StatelessWidget {
           '${isMine ? "Você" : record.fromNick} → ${record.targetNick}',
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(color: badgeColor),
-        ),
+        subtitle: Text(subtitle, style: TextStyle(color: badgeColor)),
       ),
     );
   }

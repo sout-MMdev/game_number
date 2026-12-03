@@ -25,25 +25,20 @@ void main() {
     required List<CardType> cards,
     required bool canUseActive,
     ValueChanged<CardType>? onUse,
-  }) =>
-      MaterialApp(
-        home: Scaffold(
-          body: CardTray(
-            cards: cards,
-            canUseActive: canUseActive,
-            onUse: onUse ?? (_) {},
-          ),
-        ),
-      );
+  }) => MaterialApp(
+    home: Scaffold(
+      body: CardTray(
+        cards: cards,
+        canUseActive: canUseActive,
+        onUse: onUse ?? (_) {},
+      ),
+    ),
+  );
 
   testWidgets('bandeja mostra 3 espaços e o Escudo sem toque', (tester) async {
     final used = <CardType>[];
     await tester.pumpWidget(
-      tray(
-        cards: const [CardType.shield],
-        canUseActive: true,
-        onUse: used.add,
-      ),
+      tray(cards: const [CardType.shield], canUseActive: true, onUse: used.add),
     );
 
     expect(find.byKey(const ValueKey('card-slot')), findsOneWidget);
@@ -58,11 +53,7 @@ void main() {
   testWidgets('carta ativa na minha vez chama onUse', (tester) async {
     final used = <CardType>[];
     await tester.pumpWidget(
-      tray(
-        cards: const [CardType.freeze],
-        canUseActive: true,
-        onUse: used.add,
-      ),
+      tray(cards: const [CardType.freeze], canUseActive: true, onUse: used.add),
     );
 
     await tester.tap(find.text('Congelar'));
@@ -91,45 +82,40 @@ void main() {
       bool meLightning = false,
       List<CardType> myCards = const [],
       bool twoOpponents = false,
-      bool bobFrozen = false,
-    }) =>
-        MatchState(
-          matchId: 'm1',
-          hostId: 'p1',
-          gameType: GameType.multiplayer,
-          secretMode: SecretMode.random,
-          maxRange: 100,
-          status: MatchStatus.inProgress,
-          currentTurnPlayerId: 'p1',
-          cardsEnabled: cardsEnabled,
-          players: [
-            MatchPlayer(
-              playerId: 'p1',
-              nick: 'Maxuel',
-              color: PlayerColor.blue,
-              hasChosenSecret: true,
-              secretNumber: 42,
-              cards: myCards,
-              cardCount: myCards.length,
-              hasLightning: meLightning,
-            ),
-            MatchPlayer(
-              playerId: 'p2',
-              nick: 'Bia',
-              color: PlayerColor.red,
-              hasChosenSecret: true,
-              cardCount: 2,
-            ),
-            if (twoOpponents)
-              MatchPlayer(
-                playerId: 'p3',
-                nick: 'Caio',
-                color: PlayerColor.green,
-                hasChosenSecret: true,
-                isFrozen: bobFrozen,
-              ),
-          ],
-        );
+      List<(String, String, bool)>? opponents,
+    }) => MatchState(
+      matchId: 'm1',
+      hostId: 'p1',
+      gameType: GameType.multiplayer,
+      secretMode: SecretMode.random,
+      maxRange: 100,
+      status: MatchStatus.inProgress,
+      currentTurnPlayerId: 'p1',
+      cardsEnabled: cardsEnabled,
+      players: [
+        MatchPlayer(
+          playerId: 'p1',
+          nick: 'Maxuel',
+          color: PlayerColor.blue,
+          hasChosenSecret: true,
+          secretNumber: 42,
+          cards: myCards,
+          cardCount: myCards.length,
+          hasLightning: meLightning,
+        ),
+        for (final (id, nick, frozen)
+            in opponents ??
+                [('p2', 'Bia', false), if (twoOpponents) ('p3', 'Caio', false)])
+          MatchPlayer(
+            playerId: id,
+            nick: nick,
+            color: PlayerColor.red,
+            hasChosenSecret: true,
+            cardCount: 2,
+            isFrozen: frozen,
+          ),
+      ],
+    );
 
     Future<_GameTestController> pump(
       WidgetTester tester,
@@ -148,8 +134,9 @@ void main() {
       return controller;
     }
 
-    testWidgets('com Raio o palpite vira CHUTAR ⚡ e envia sem número',
-        (tester) async {
+    testWidgets('com Raio o palpite vira CHUTAR ⚡ e envia sem número', (
+      tester,
+    ) async {
       final controller = await pump(tester, match(meLightning: true));
 
       expect(
@@ -168,11 +155,16 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('cartas desligadas: sem bandeja, contagem nem Raio',
-        (tester) async {
+    testWidgets('cartas desligadas: sem bandeja, contagem nem Raio', (
+      tester,
+    ) async {
       final controller = await pump(
         tester,
-        match(cardsEnabled: false, meLightning: true, myCards: [CardType.freeze]),
+        match(
+          cardsEnabled: false,
+          meLightning: true,
+          myCards: [CardType.freeze],
+        ),
       );
 
       expect(find.byType(CardTray), findsNothing);
@@ -184,8 +176,7 @@ void main() {
     });
 
     testWidgets('tocar Congelar com 1 adversário usa direto', (tester) async {
-      final controller =
-          await pump(tester, match(myCards: [CardType.freeze]));
+      final controller = await pump(tester, match(myCards: [CardType.freeze]));
 
       expect(find.byType(CardTray), findsOneWidget);
       expect(find.textContaining('🂠 2'), findsOneWidget);
@@ -196,28 +187,73 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('com 2+ adversários abre o diálogo de alvo sem congelados',
-        (tester) async {
+    testWidgets('Congelar com 3 adversários: diálogo omite o congelado', (
+      tester,
+    ) async {
       final controller = await pump(
         tester,
         match(
           myCards: [CardType.freeze],
-          twoOpponents: true,
-          bobFrozen: true,
+          opponents: const [
+            ('p2', 'Bia', false),
+            ('p3', 'Caio', true),
+            ('p4', 'Davi', false),
+          ],
         ),
       );
-      expect(find.text('❄️'), findsWidgets);
 
       await tester.tap(find.text('Congelar'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      // Só Bia é alvo válido (Caio já está congelado): usa direto.
-      expect(controller.cardUses, [(CardType.freeze, 'p2', null)]);
+      expect(find.text('Usar ❄️ Congelar em quem?'), findsOneWidget);
+      final dialog = find.byType(SimpleDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Bia')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Davi')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Caio')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Davi')),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.cardUses, [(CardType.freeze, 'p4', null)]);
       controller.dispose();
     });
 
-    testWidgets('diálogo de alvo lista os adversários e envia o escolhido',
-        (tester) async {
+    testWidgets('Congelar com todos congelados: nada é enviado e avisa', (
+      tester,
+    ) async {
+      final controller = await pump(
+        tester,
+        match(
+          myCards: [CardType.freeze],
+          opponents: const [('p2', 'Bia', true), ('p3', 'Caio', true)],
+        ),
+      );
+
+      await tester.tap(find.text('Congelar'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SimpleDialog), findsNothing);
+      expect(
+        find.text('Todos os adversários já estão congelados.'),
+        findsOneWidget,
+      );
+      expect(controller.cardUses, isEmpty);
+      controller.dispose();
+    });
+
+    testWidgets('diálogo de alvo lista os adversários e envia o escolhido', (
+      tester,
+    ) async {
       final controller = await pump(
         tester,
         match(myCards: [CardType.lightning], twoOpponents: true),
@@ -227,10 +263,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Usar ⚡ Raio em quem?'), findsOneWidget);
 
-      await tester.tap(find.descendant(
-        of: find.byType(SimpleDialog),
-        matching: find.text('Caio'),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('Caio'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(controller.cardUses, [(CardType.lightning, 'p3', null)]);
@@ -238,8 +276,10 @@ void main() {
     });
 
     testWidgets('Coringa trocar valida o número e envia', (tester) async {
-      final controller =
-          await pump(tester, match(myCards: [CardType.swapNumber]));
+      final controller = await pump(
+        tester,
+        match(myCards: [CardType.swapNumber]),
+      );
 
       await tester.tap(find.text('Coringa: trocar número'));
       await tester.pumpAndSettle();
@@ -248,8 +288,10 @@ void main() {
       await tester.enterText(find.byType(TextField).last, '42');
       await tester.tap(find.text('CONFIRMAR'));
       await tester.pump();
-      expect(find.text('Escolha um número diferente do atual.'),
-          findsOneWidget);
+      expect(
+        find.text('Escolha um número diferente do atual.'),
+        findsOneWidget,
+      );
       expect(controller.cardUses, isEmpty);
 
       await tester.enterText(find.byType(TextField).last, '57');
@@ -263,14 +305,14 @@ void main() {
 
 class _GameTestController extends GameController {
   _GameTestController(LocalStorage storage)
-      : super(
-          storage: storage,
-          apiClient: ApiClient(
-            host: '127.0.0.1:1',
-            httpClient: MockClient((_) async => http.Response('{}', 404)),
-          ),
-          wsClient: WsClient(),
-        );
+    : super(
+        storage: storage,
+        apiClient: ApiClient(
+          host: '127.0.0.1:1',
+          httpClient: MockClient((_) async => http.Response('{}', 404)),
+        ),
+        wsClient: WsClient(),
+      );
 
   MatchState? match;
   final guesses = <(String, int?)>[];

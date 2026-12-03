@@ -94,10 +94,7 @@ class _SwapNumberDialogState extends State<_SwapNumberDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('CANCELAR'),
         ),
-        FilledButton(
-          onPressed: _confirm,
-          child: const Text('CONFIRMAR'),
-        ),
+        FilledButton(onPressed: _confirm, child: const Text('CONFIRMAR')),
       ],
     );
   }
