@@ -26,6 +26,7 @@ class LobbyScreen extends StatefulWidget {
 class _LobbyScreenState extends State<LobbyScreen> {
   SecretMode _secretMode = SecretMode.random;
   NumberRange _range = NumberRange.r100;
+  bool _cardsEnabled = true;
   final _inviteNickController = TextEditingController();
   List<PlayerProfile> _onlinePlayers = [];
   bool _navigatedToGame = false;
@@ -43,6 +44,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           widget.controller.createMultiplayerLobby(
             secretMode: _secretMode,
             range: _range,
+            cardsEnabled: _cardsEnabled,
           );
           _refreshOnlinePlayers();
         }
@@ -109,6 +111,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final ok = await widget.controller.startSinglePlayer(
       secretMode: _secretMode,
       range: _range,
+      cardsEnabled: _cardsEnabled,
     );
     if (ok && mounted && !_navigatedToGame) {
       _navigatedToGame = true;
@@ -130,6 +133,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         final activeSecretMode = lobby?.secretMode ?? _secretMode;
         final activeRange =
             lobby != null ? NumberRange.fromMaxValue(lobby.maxRange) : _range;
+        final activeCardsEnabled = lobby?.cardsEnabled ?? _cardsEnabled;
 
         return PopScope(
           onPopInvokedWithResult: (didPop, _) {
@@ -213,6 +217,42 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                         }
                                       }
                                     : null,
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        _ConfigSection(
+                          title: 'Cartas especiais',
+                          enabled: isHost,
+                          child: Row(
+                            children: [true, false].map((value) {
+                              return Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: ChoiceChip(
+                                    selected: value == activeCardsEnabled,
+                                    label: Center(
+                                      child: Text(
+                                        value ? 'Ligadas' : 'Desligadas',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                    onSelected: isHost
+                                        ? (_) {
+                                            setState(() => _cardsEnabled = value);
+                                            if (lobby != null) {
+                                              widget.controller.updateLobbyConfig(
+                                                cardsEnabled: value,
+                                              );
+                                            }
+                                          }
+                                        : null,
+                                  ),
+                                ),
                               );
                             }).toList(),
                           ),

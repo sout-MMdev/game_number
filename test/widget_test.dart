@@ -446,6 +446,95 @@ void main() {
 
     controller.dispose();
   });
+
+  testWidgets('Single Player: desligar cartas envia cardsEnabled false',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
+    final controller = _RecordingController(await LocalStorage.init());
+    await controller.initialize();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LobbyScreen(
+          controller: controller,
+          mode: GameType.singlePlayer,
+          onMatchStarted: () {},
+        ),
+      ),
+    );
+    expect(find.text('Cartas especiais'), findsOneWidget);
+
+    await tester.tap(find.text('Desligadas'));
+    await tester.pump();
+    await tester.tap(find.text('JOGAR CONTRA O BOT'));
+    await tester.pump();
+
+    expect(controller.singleCardsEnabled, [false]);
+    controller.dispose();
+  });
+
+  testWidgets('Sala: host desliga cartas e envia updateLobbyConfig',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
+    final controller = _RecordingController(await LocalStorage.init());
+    await controller.initialize();
+    controller.lobby = const LobbyRoom(
+      matchId: 'L1',
+      hostId: 'p1',
+      secretMode: SecretMode.random,
+      maxRange: 100,
+      players: [
+        MatchPlayer(
+          playerId: 'p1',
+          nick: 'Maxuel',
+          color: PlayerColor.blue,
+          isHost: true,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LobbyScreen(
+          controller: controller,
+          mode: GameType.multiplayer,
+          onMatchStarted: () {},
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Desligadas'));
+    await tester.pump();
+
+    expect(controller.configCardsEnabled, [false]);
+    controller.dispose();
+  });
+}
+
+class _RecordingController extends _LobbyTestController {
+  _RecordingController(super.storage);
+
+  final singleCardsEnabled = <bool>[];
+  final configCardsEnabled = <bool?>[];
+
+  @override
+  Future<bool> startSinglePlayer({
+    required SecretMode secretMode,
+    required NumberRange range,
+    bool cardsEnabled = true,
+  }) async {
+    singleCardsEnabled.add(cardsEnabled);
+    return false;
+  }
+
+  @override
+  void updateLobbyConfig({
+    SecretMode? secretMode,
+    NumberRange? range,
+    bool? cardsEnabled,
+  }) {
+    configCardsEnabled.add(cardsEnabled);
+  }
 }
 
 /// Controller real com a sala controlada pelo teste (sem servidor).
