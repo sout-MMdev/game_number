@@ -126,6 +126,12 @@ class GameController extends ChangeNotifier {
         nick: nick,
         color: color,
       );
+      if (synced.id != _playerId) {
+        // Aparelho novo com um nick que já existia: o servidor devolveu o perfil
+        // antigo (com o placar); este aparelho passa a usá-lo daqui em diante.
+        _playerId = synced.id;
+        await _storage.savePlayerId(synced.id);
+      }
       _profile = synced;
       await _storage.saveProfileDraft(synced.nick, synced.color);
       await _ensureWsConnected();

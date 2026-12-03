@@ -37,6 +37,8 @@ class LocalStorage {
     return generated;
   }
 
+  Future<void> savePlayerId(String id) => _prefs.setString(_keyPlayerId, id);
+
   String get serverHost {
     final saved = _prefs.getString(_keyServerHost);
     if (saved == null || saved.isEmpty) {

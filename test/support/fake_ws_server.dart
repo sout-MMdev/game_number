@@ -9,6 +9,9 @@ class FakeWsServer {
   final int rejectFirst;
   final List<WebSocket> sockets = [];
   final List<Map<String, dynamic>> received = [];
+
+  /// Endereço de cada conexão aceita (ex.: para conferir o `playerId`).
+  final List<Uri> connectionUris = [];
   int requests = 0;
 
   /// Chamado a cada conexão aceita (índice 0 = primeira).
@@ -22,6 +25,7 @@ class FakeWsServer {
         await request.response.close();
         return;
       }
+      connectionUris.add(request.uri);
       final socket = await WebSocketTransformer.upgrade(request);
       final index = sockets.length;
       sockets.add(socket);
