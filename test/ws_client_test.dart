@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_number/core/network/ws_client.dart';
+import 'package:game_number/models/game_models.dart';
 
 import 'support/fake_ws_server.dart';
 
@@ -155,6 +156,55 @@ void main() {
     expect(server.received.single, {
       'action': 'resync',
       'payload': {'matchId': 'm1', 'inLobby': false},
+    });
+  });
+
+  test('useCard envia use_card com alvo', () async {
+    await setUpClient();
+
+    await client.connect(host: server.host, playerId: 'p1');
+    await waitFor(() => events.contains('connected'));
+    expect(
+      client.useCard(
+        matchId: 'm1',
+        card: CardType.freeze,
+        targetPlayerId: 'p2',
+      ),
+      isTrue,
+    );
+    await waitFor(() => server.received.isNotEmpty);
+
+    expect(server.received.single, {
+      'action': 'use_card',
+      'payload': {'matchId': 'm1', 'card': 'freeze', 'targetPlayerId': 'p2'},
+    });
+  });
+
+  test('makeGuess sem número omite guessValue', () async {
+    await setUpClient();
+
+    await client.connect(host: server.host, playerId: 'p1');
+    await waitFor(() => events.contains('connected'));
+    expect(client.makeGuess(matchId: 'm1', targetPlayerId: 'p2'), isTrue);
+    await waitFor(() => server.received.isNotEmpty);
+
+    expect(server.received.single, {
+      'action': 'make_guess',
+      'payload': {'matchId': 'm1', 'targetPlayerId': 'p2'},
+    });
+  });
+
+  test('respondShield envia respond_shield', () async {
+    await setUpClient();
+
+    await client.connect(host: server.host, playerId: 'p1');
+    await waitFor(() => events.contains('connected'));
+    expect(client.respondShield(matchId: 'm1', use: true), isTrue);
+    await waitFor(() => server.received.isNotEmpty);
+
+    expect(server.received.single, {
+      'action': 'respond_shield',
+      'payload': {'matchId': 'm1', 'use': true},
     });
   });
 }

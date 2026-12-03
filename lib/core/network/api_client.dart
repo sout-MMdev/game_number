@@ -94,6 +94,7 @@ class ApiClient {
     required String playerId,
     required SecretMode secretMode,
     required NumberRange range,
+    bool cardsEnabled = true,
   }) async {
     final res = await _http
         .post(
@@ -103,6 +104,7 @@ class ApiClient {
             'playerId': playerId,
             'secretMode': secretMode.name,
             'maxRange': range.maxValue,
+            'cardsEnabled': cardsEnabled,
           }),
         )
         .timeout(const Duration(seconds: 5));

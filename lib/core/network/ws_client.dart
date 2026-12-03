@@ -146,10 +146,12 @@ class WsClient {
   bool createLobby({
     required SecretMode secretMode,
     required NumberRange range,
+    bool cardsEnabled = true,
   }) {
     return _send('create_lobby', {
       'secretMode': secretMode.name,
       'maxRange': range.maxValue,
+      'cardsEnabled': cardsEnabled,
     });
   }
 
@@ -157,11 +159,13 @@ class WsClient {
     required String matchId,
     SecretMode? secretMode,
     NumberRange? range,
+    bool? cardsEnabled,
   }) {
     return _send('update_lobby_config', {
       'matchId': matchId,
       if (secretMode != null) 'secretMode': secretMode.name,
       if (range != null) 'maxRange': range.maxValue,
+      'cardsEnabled': ?cardsEnabled,
     });
   }
 
@@ -206,12 +210,41 @@ class WsClient {
   bool makeGuess({
     required String matchId,
     required String targetPlayerId,
-    required int guessValue,
+    int? guessValue,
   }) {
     return _send('make_guess', {
       'matchId': matchId,
       'targetPlayerId': targetPlayerId,
-      'guessValue': guessValue,
+      'guessValue': ?guessValue,
+    });
+  }
+
+  bool useCard({
+    required String matchId,
+    required CardType card,
+    String? targetPlayerId,
+    int? newSecret,
+  }) {
+    return _send('use_card', {
+      'matchId': matchId,
+      'card': card.name,
+      'targetPlayerId': ?targetPlayerId,
+      'newSecret': ?newSecret,
+    });
+  }
+
+  bool respondShield({required String matchId, required bool use}) {
+    return _send('respond_shield', {'matchId': matchId, 'use': use});
+  }
+
+  bool respondFireball({required String matchId, required bool use}) {
+    return _send('respond_fireball', {'matchId': matchId, 'use': use});
+  }
+
+  bool chooseNewSecret({required String matchId, required int secretNumber}) {
+    return _send('choose_new_secret', {
+      'matchId': matchId,
+      'secretNumber': secretNumber,
     });
   }
 

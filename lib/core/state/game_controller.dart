@@ -170,6 +170,7 @@ class GameController extends ChangeNotifier {
   Future<bool> startSinglePlayer({
     required SecretMode secretMode,
     required NumberRange range,
+    bool cardsEnabled = true,
   }) async {
     _setLoading(true);
     _clearMessages();
@@ -183,6 +184,7 @@ class GameController extends ChangeNotifier {
         playerId: _playerId,
         secretMode: secretMode,
         range: range,
+        cardsEnabled: cardsEnabled,
       );
       _currentMatch = match;
       _currentLobby = null;
@@ -198,6 +200,7 @@ class GameController extends ChangeNotifier {
   Future<void> createMultiplayerLobby({
     required SecretMode secretMode,
     required NumberRange range,
+    bool cardsEnabled = true,
   }) async {
     _clearMessages();
     await _ensureWsConnected();
@@ -205,13 +208,18 @@ class GameController extends ChangeNotifier {
     _lastXpGained = null;
     _lastGuessRecord = null;
     _reportIfNotSent(
-      _wsClient.createLobby(secretMode: secretMode, range: range),
+      _wsClient.createLobby(
+        secretMode: secretMode,
+        range: range,
+        cardsEnabled: cardsEnabled,
+      ),
     );
   }
 
   void updateLobbyConfig({
     SecretMode? secretMode,
     NumberRange? range,
+    bool? cardsEnabled,
   }) {
     final lobby = _currentLobby;
     if (lobby == null) return;
@@ -220,6 +228,7 @@ class GameController extends ChangeNotifier {
         matchId: lobby.matchId,
         secretMode: secretMode,
         range: range,
+        cardsEnabled: cardsEnabled,
       ),
     );
   }
@@ -281,7 +290,7 @@ class GameController extends ChangeNotifier {
 
   void submitGuess({
     required String targetPlayerId,
-    required int guessValue,
+    int? guessValue,
   }) {
     final match = _currentMatch;
     if (match == null) return;
@@ -291,6 +300,45 @@ class GameController extends ChangeNotifier {
         matchId: match.matchId,
         targetPlayerId: targetPlayerId,
         guessValue: guessValue,
+      ),
+    );
+  }
+
+  void useCard(CardType card, {String? targetPlayerId, int? newSecret}) {
+    final match = _currentMatch;
+    if (match == null) return;
+    _clearMessages();
+    _reportIfNotSent(
+      _wsClient.useCard(
+        matchId: match.matchId,
+        card: card,
+        targetPlayerId: targetPlayerId,
+        newSecret: newSecret,
+      ),
+    );
+  }
+
+  void respondShield(bool use) {
+    final match = _currentMatch;
+    if (match == null) return;
+    _reportIfNotSent(_wsClient.respondShield(matchId: match.matchId, use: use));
+  }
+
+  void respondFireball(bool use) {
+    final match = _currentMatch;
+    if (match == null) return;
+    _reportIfNotSent(
+      _wsClient.respondFireball(matchId: match.matchId, use: use),
+    );
+  }
+
+  void chooseNewSecret(int secretNumber) {
+    final match = _currentMatch;
+    if (match == null) return;
+    _reportIfNotSent(
+      _wsClient.chooseNewSecret(
+        matchId: match.matchId,
+        secretNumber: secretNumber,
       ),
     );
   }

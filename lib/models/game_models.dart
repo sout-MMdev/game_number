@@ -178,6 +178,155 @@ class PlayerProfile {
   }
 }
 
+/// Cartas especiais (mesmos nomes do backend).
+enum CardType {
+  freeze('Congelar', '❄️'),
+  fireball('Bola de fogo', '☄️'),
+  swapNumber('Coringa: trocar número', '🃏'),
+  revealRange('Coringa de margem', '🔍'),
+  lightning('Raio', '⚡'),
+  change('Change', '🔄'),
+  shield('Escudo', '🛡️');
+
+  final String labelPt;
+  final String emoji;
+  const CardType(this.labelPt, this.emoji);
+
+  /// Cartas que o jogador ativa por conta própria na sua vez.
+  bool get isActive => switch (this) {
+        freeze || swapNumber || revealRange || lightning || change => true,
+        fireball || shield => false,
+      };
+
+  /// Cartas que exigem escolher um oponente como alvo.
+  bool get needsTarget => switch (this) {
+        freeze || revealRange || lightning || change => true,
+        swapNumber || fireball || shield => false,
+      };
+
+  /// Chave desconhecida vira null (cartas novas do servidor não quebram o app).
+  static CardType? fromKey(String? key) {
+    for (final c in CardType.values) {
+      if (c.name == key) return c;
+    }
+    return null;
+  }
+}
+
+enum MatchEventKind {
+  cardGained,
+  cardUsed,
+  rangeRevealed,
+  numberChanged,
+  frozenSkipped,
+  fireballUsed,
+  shieldActivated;
+
+  static MatchEventKind? fromKey(String? key) {
+    for (final k in MatchEventKind.values) {
+      if (k.name == key) return k;
+    }
+    return null;
+  }
+}
+
+/// Evento de carta. O servidor só envia a cada jogador o que ele pode ver.
+class MatchEvent {
+  final int seq;
+
+  /// Tamanho do histórico de palpites quando o evento aconteceu.
+  final int afterGuess;
+  final MatchEventKind kind;
+  final String actorId;
+  final String? targetId;
+  final CardType? card;
+  final int? rangeMin;
+  final int? rangeMax;
+
+  const MatchEvent({
+    required this.seq,
+    required this.afterGuess,
+    required this.kind,
+    required this.actorId,
+    this.targetId,
+    this.card,
+    this.rangeMin,
+    this.rangeMax,
+  });
+
+  /// Retorna null para tipos de evento desconhecidos.
+  static MatchEvent? tryParse(Map<String, dynamic> json) {
+    final kind = MatchEventKind.fromKey(json['kind'] as String?);
+    if (kind == null) return null;
+    return MatchEvent(
+      seq: (json['seq'] as num).toInt(),
+      afterGuess: (json['afterGuess'] as num?)?.toInt() ?? 0,
+      kind: kind,
+      actorId: json['actorId'] as String,
+      targetId: json['targetId'] as String?,
+      card: CardType.fromKey(json['card'] as String?),
+      rangeMin: (json['rangeMin'] as num?)?.toInt(),
+      rangeMax: (json['rangeMax'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// `waiting`: aviso de outro jogador (o tipo real só o dono enxerga).
+enum PromptKind {
+  shield,
+  fireball,
+  newSecret,
+  waiting;
+
+  static PromptKind fromKey(String? key) => PromptKind.values.firstWhere(
+        (k) => k.name == key,
+        orElse: () => PromptKind.waiting,
+      );
+}
+
+class PendingPrompt {
+  final String id;
+  final PromptKind kind;
+  final String playerId;
+  final String? attackerId;
+  final DateTime deadline;
+
+  const PendingPrompt({
+    required this.id,
+    required this.kind,
+    required this.playerId,
+    this.attackerId,
+    required this.deadline,
+  });
+
+  factory PendingPrompt.fromJson(Map<String, dynamic> json) {
+    return PendingPrompt(
+      id: json['id'] as String,
+      kind: PromptKind.fromKey(json['kind'] as String?),
+      playerId: json['playerId'] as String,
+      attackerId: json['attackerId'] as String?,
+      deadline: DateTime.parse(json['deadline'] as String),
+    );
+  }
+}
+
+class ShieldDuel {
+  final String attackerId;
+  final String targetId;
+
+  const ShieldDuel({required this.attackerId, required this.targetId});
+
+  factory ShieldDuel.fromJson(Map<String, dynamic> json) => ShieldDuel(
+        attackerId: json['attackerId'] as String,
+        targetId: json['targetId'] as String,
+      );
+}
+
+List<CardType> _parseCards(Object? raw) => [
+      for (final key in (raw as List<dynamic>? ?? const []))
+        ?CardType.fromKey(key as String?),
+    ];
+
 class MatchPlayer {
   final String playerId;
   final String nick;
@@ -188,6 +337,12 @@ class MatchPlayer {
   final bool isEliminated;
   final int? secretNumber;
 
+  /// Só vem preenchida para o próprio jogador; os demais têm só [cardCount].
+  final List<CardType> cards;
+  final int cardCount;
+  final bool isFrozen;
+  final bool hasLightning;
+
   const MatchPlayer({
     required this.playerId,
     required this.nick,
@@ -197,6 +352,10 @@ class MatchPlayer {
     this.hasChosenSecret = false,
     this.isEliminated = false,
     this.secretNumber,
+    this.cards = const [],
+    this.cardCount = 0,
+    this.isFrozen = false,
+    this.hasLightning = false,
   });
 
   factory MatchPlayer.fromJson(Map<String, dynamic> json) {
@@ -209,6 +368,10 @@ class MatchPlayer {
       hasChosenSecret: (json['hasChosenSecret'] as bool?) ?? false,
       isEliminated: (json['isEliminated'] as bool?) ?? false,
       secretNumber: (json['secretNumber'] as num?)?.toInt(),
+      cards: _parseCards(json['cards']),
+      cardCount: (json['cardCount'] as num?)?.toInt() ?? 0,
+      isFrozen: (json['isFrozen'] as bool?) ?? false,
+      hasLightning: (json['hasLightning'] as bool?) ?? false,
     );
   }
 }
@@ -261,6 +424,11 @@ class MatchState {
   final List<MatchPlayer> players;
   final List<GuessRecord> history;
   final Map<String, int> xpGainedByPlayer;
+  final bool cardsEnabled;
+  final bool cardUsedThisTurn;
+  final PendingPrompt? pendingPrompt;
+  final ShieldDuel? shieldDuel;
+  final List<MatchEvent> events;
 
   const MatchState({
     required this.matchId,
@@ -274,10 +442,26 @@ class MatchState {
     this.winnerId,
     this.history = const [],
     this.xpGainedByPlayer = const {},
+    this.cardsEnabled = false,
+    this.cardUsedThisTurn = false,
+    this.pendingPrompt,
+    this.shieldDuel,
+    this.events = const [],
   });
 
   List<MatchPlayer> get alivePlayers =>
       players.where((p) => !p.isEliminated).toList();
+
+  /// A dica do palpite [index] do histórico é antiga se o número do alvo
+  /// mudou depois dele.
+  bool isHistoryEntryStale(int index) {
+    if (index < 0 || index >= history.length) return false;
+    final targetId = history[index].targetPlayerId;
+    return events.any((e) =>
+        e.kind == MatchEventKind.numberChanged &&
+        e.targetId == targetId &&
+        e.afterGuess > index);
+  }
 
   factory MatchState.fromJson(Map<String, dynamic> json) {
     final xpRaw = (json['xpGainedByPlayer'] as Map<String, dynamic>?) ?? {};
@@ -300,6 +484,19 @@ class MatchState {
         for (final entry in xpRaw.entries)
           entry.key: (entry.value as num).toInt(),
       },
+      cardsEnabled: (json['cardsEnabled'] as bool?) ?? false,
+      cardUsedThisTurn: (json['cardUsedThisTurn'] as bool?) ?? false,
+      pendingPrompt: json['pendingPrompt'] == null
+          ? null
+          : PendingPrompt.fromJson(
+              json['pendingPrompt'] as Map<String, dynamic>),
+      shieldDuel: json['shieldDuel'] == null
+          ? null
+          : ShieldDuel.fromJson(json['shieldDuel'] as Map<String, dynamic>),
+      events: [
+        for (final e in (json['events'] as List<dynamic>? ?? const []))
+          ?MatchEvent.tryParse(e as Map<String, dynamic>),
+      ],
     );
   }
 }
@@ -310,6 +507,7 @@ class LobbyRoom {
   final SecretMode secretMode;
   final int maxRange;
   final List<MatchPlayer> players;
+  final bool cardsEnabled;
 
   const LobbyRoom({
     required this.matchId,
@@ -317,6 +515,7 @@ class LobbyRoom {
     required this.secretMode,
     required this.maxRange,
     required this.players,
+    this.cardsEnabled = true,
   });
 
   factory LobbyRoom.fromJson(Map<String, dynamic> json) {
@@ -328,6 +527,7 @@ class LobbyRoom {
       players: (json['players'] as List<dynamic>? ?? [])
           .map((e) => MatchPlayer.fromJson(e as Map<String, dynamic>))
           .toList(),
+      cardsEnabled: (json['cardsEnabled'] as bool?) ?? true,
     );
   }
 }
