@@ -32,17 +32,14 @@ class _GameScreenState extends State<GameScreen> {
   String? _selectedTargetId;
 
   // Controle dos avisos de carta nova: só o que chega depois de já estarmos
-  // na tela vira SnackBar; ao entrar e após reconectar só anotamos.
+  // na tela vira SnackBar. O `seq` é do servidor e se mantém no resync, então
+  // reenvios do mesmo estado não repetem avisos.
   String? _seenMatchId;
   int _seenSeq = -1;
-  bool _wasConnected = false;
-  bool _baselineAfterResync = false;
-  MatchState? _matchAtReconnect;
 
   @override
   void initState() {
     super.initState();
-    _wasConnected = widget.controller.isConnected;
     _recordSeenEvents(widget.controller.currentMatch);
     widget.controller.addListener(_onUpdate);
   }
@@ -75,25 +72,10 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _announceNewCards() {
-    final controller = widget.controller;
-    final match = controller.currentMatch;
-    if (!controller.isConnected) {
-      _wasConnected = false;
-    } else if (!_wasConnected) {
-      _wasConnected = true;
-      _baselineAfterResync = true;
-      _matchAtReconnect = match;
-    }
+    final match = widget.controller.currentMatch;
     if (match == null) return;
 
     if (match.matchId != _seenMatchId) {
-      _recordSeenEvents(match);
-      return;
-    }
-    if (_baselineAfterResync && !identical(match, _matchAtReconnect)) {
-      // Estado novo depois de reconectar: pode trazer cartas já passadas.
-      _baselineAfterResync = false;
-      _matchAtReconnect = null;
       _recordSeenEvents(match);
       return;
     }

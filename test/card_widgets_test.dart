@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_number/core/network/api_client.dart';
@@ -103,7 +104,7 @@ void main() {
           kind: kind,
           playerId: 'p1',
           attackerId: 'p2',
-          deadline: DateTime.now().add(
+          deadline: clock.now().add(
             Duration(milliseconds: seconds * 1000 - 500),
           ),
         );
@@ -178,13 +179,25 @@ void main() {
             id: 'w',
             kind: PromptKind.waiting,
             playerId: 'p2',
-            deadline: DateTime.now().add(const Duration(milliseconds: 9500)),
+            deadline: clock.now().add(const Duration(milliseconds: 9500)),
           ),
         ),
       );
       expect(find.text('Aguardando Bia…'), findsOneWidget);
       expect(find.text('10 s'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('mesmo aviso com novo prazo (resync) corrige a contagem', (
+      tester,
+    ) async {
+      await tester.pumpWidget(panel(pr(PromptKind.shield, id: 'a')));
+      expect(find.text('10 s'), findsOneWidget);
+
+      await tester.pumpWidget(
+        panel(pr(PromptKind.shield, id: 'a', seconds: 4)),
+      );
+      expect(find.text('4 s'), findsOneWidget);
     });
 
     testWidgets('novo id de aviso reinicia a contagem', (tester) async {
@@ -578,7 +591,7 @@ void main() {
       kind: kind,
       playerId: playerId,
       attackerId: attacker,
-      deadline: DateTime.now().add(const Duration(milliseconds: 9500)),
+      deadline: clock.now().add(const Duration(milliseconds: 9500)),
     );
 
     testWidgets('quem espera vê Aguardando {nick} com contagem', (
@@ -805,6 +818,66 @@ void main() {
         ),
         findsOneWidget,
       );
+      controller.dispose();
+    });
+
+    MatchEvent gained(int seq, CardType card) => MatchEvent(
+      seq: seq,
+      afterGuess: 0,
+      kind: MatchEventKind.cardGained,
+      actorId: 'p1',
+      card: card,
+    );
+
+    testWidgets('resync com os mesmos eventos não repete; carta nova avisa', (
+      tester,
+    ) async {
+      final first = [gained(0, CardType.freeze), gained(1, CardType.shield)];
+      final controller = await pump(tester, match(events: first));
+
+      // Resync: o servidor reenvia o mesmo estado (objeto novo, mesmos seqs).
+      controller.setMatch(match(events: [...first]));
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
+
+      // Carta ganha depois do resync aparece uma vez.
+      controller.setMatch(
+        match(events: [...first, gained(2, CardType.change)]),
+      );
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('Você ganhou 🔄 Change!'),
+        ),
+        findsOneWidget,
+      );
+      controller.dispose();
+    });
+
+    testWidgets('partida nova só anota o seq, sem avisar', (tester) async {
+      final controller = await pump(
+        tester,
+        match(events: [gained(0, CardType.freeze)]),
+      );
+
+      final other = match(events: [gained(0, CardType.lightning)]);
+      controller.setMatch(
+        MatchState(
+          matchId: 'm2',
+          hostId: other.hostId,
+          gameType: other.gameType,
+          secretMode: other.secretMode,
+          maxRange: other.maxRange,
+          status: other.status,
+          currentTurnPlayerId: other.currentTurnPlayerId,
+          cardsEnabled: true,
+          players: other.players,
+          events: other.events,
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
       controller.dispose();
     });
   });

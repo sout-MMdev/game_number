@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,6 +50,9 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
       _secretController.clear();
       _error = null;
       _startCountdown();
+    } else if (oldWidget.prompt.deadline != widget.prompt.deadline) {
+      // Mesmo aviso reenviado (ex.: resync) com o prazo restante.
+      _startCountdown();
     }
   }
 
@@ -60,7 +64,7 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
   }
 
   int _remaining() {
-    final ms = widget.prompt.deadline.difference(DateTime.now()).inMilliseconds;
+    final ms = widget.prompt.deadline.difference(clock.now()).inMilliseconds;
     return ms <= 0 ? 0 : (ms / 1000).ceil();
   }
 
@@ -69,9 +73,9 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
     _secondsLeft = _remaining();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() {
-        if (_secondsLeft > 0) _secondsLeft--;
-      });
+      // Relê o prazo a cada tick: se o timer ficou pausado (app em segundo
+      // plano) a contagem se corrige sozinha.
+      setState(() => _secondsLeft = _remaining());
       if (_secondsLeft == 0) _timer?.cancel();
     });
   }
