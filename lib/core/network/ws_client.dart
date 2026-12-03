@@ -1,0 +1,239 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../../models/game_models.dart';
+
+class WsEvent {
+  final String event;
+  final Map<String, dynamic> payload;
+
+  const WsEvent(this.event, this.payload);
+}
+
+/// Cliente WebSocket reativo para convites, lobby e partidas em tempo real.
+///
+/// Após uma queda não intencional, reconecta sozinho com espera crescente
+/// (ver [defaultReconnectDelay]) até a conexão voltar ou [disconnect] ser
+/// chamado.
+class WsClient {
+  WsClient({
+    WebSocketChannel Function(Uri uri)? connector,
+    Duration Function(int attempt)? reconnectDelay,
+  })  : _connector = connector ?? WebSocketChannel.connect,
+        _reconnectDelay = reconnectDelay ?? defaultReconnectDelay;
+
+  /// Código com que o servidor fecha uma conexão substituída por outra do
+  /// mesmo jogador (mesmo valor de `WsHandler.replacedCloseCode` no backend).
+  static const int replacedCloseCode = 4000;
+
+  /// Espera antes da tentativa [attempt] (1, 2, 3...): 1 s, 2 s, 4 s, 8 s e
+  /// depois 10 s para sempre.
+  static Duration defaultReconnectDelay(int attempt) {
+    if (attempt >= 5) return const Duration(seconds: 10);
+    if (attempt <= 1) return const Duration(seconds: 1);
+    return Duration(seconds: 1 << (attempt - 1));
+  }
+
+  final WebSocketChannel Function(Uri uri) _connector;
+  final Duration Function(int attempt) _reconnectDelay;
+
+  WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
+  Timer? _reconnectTimer;
+  final _eventsController = StreamController<WsEvent>.broadcast();
+
+  Uri? _uri;
+  String? _host;
+  String? _playerId;
+  bool _isConnected = false;
+  bool _shouldReconnect = false;
+  int _attempt = 0;
+
+  Stream<WsEvent> get events => _eventsController.stream;
+  bool get isConnected => _isConnected;
+
+  Future<void> connect({
+    required String host,
+    required String playerId,
+  }) async {
+    if (_isConnected && _host == host && _playerId == playerId) {
+      return;
+    }
+    await disconnect();
+    _host = host;
+    _playerId = playerId;
+    _uri = Uri(
+      scheme: 'ws',
+      host: host.contains(':') ? host.split(':').first : host,
+      port: host.contains(':') ? int.tryParse(host.split(':').last) ?? 8080 : 8080,
+      path: '/ws',
+      queryParameters: {'playerId': playerId},
+    );
+    _shouldReconnect = true;
+    _attempt = 0;
+    _open();
+  }
+
+  void _open() {
+    final uri = _uri;
+    if (uri == null || !_shouldReconnect) return;
+
+    final channel = _connector(uri);
+    _channel = channel;
+    // Mensagens enviadas antes do handshake terminar ficam em buffer no canal.
+    _isConnected = true;
+    // Falhas de handshake também chegam pelo stream (erro + done); aqui só
+    // evitamos que o erro do `ready` vire exceção não tratada.
+    channel.ready.then((_) {}, onError: (Object _) {});
+
+    _subscription = channel.stream.listen(
+      (raw) {
+        final decoded = jsonDecode(raw as String) as Map<String, dynamic>;
+        final event = decoded['event'] as String? ?? '';
+        final payload =
+            (decoded['payload'] as Map<String, dynamic>?) ?? const {};
+        if (event == 'connected') _attempt = 0;
+        _eventsController.add(WsEvent(event, payload));
+      },
+      onDone: () => _handleDrop(channel),
+      onError: (_) => _handleDrop(channel),
+      cancelOnError: true,
+    );
+  }
+
+  void _handleDrop(WebSocketChannel channel) {
+    if (!identical(channel, _channel)) return;
+    _isConnected = false;
+    _channel = null;
+    _subscription = null;
+
+    // O servidor substituiu esta conexão por outra do mesmo jogador (ex.: o
+    // jogo foi aberto em outra aba). Reconectar derrubaria a outra, em loop.
+    if (channel.closeCode == replacedCloseCode) {
+      _shouldReconnect = false;
+      _reconnectTimer?.cancel();
+      _eventsController.add(const WsEvent('replaced', {}));
+      return;
+    }
+
+    _eventsController.add(const WsEvent('disconnected', {}));
+
+    if (!_shouldReconnect) return;
+    _reconnectTimer?.cancel();
+    _attempt++;
+    _reconnectTimer = Timer(_reconnectDelay(_attempt), _open);
+  }
+
+  Future<void> disconnect() async {
+    _shouldReconnect = false;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _isConnected = false;
+    final subscription = _subscription;
+    final channel = _channel;
+    _subscription = null;
+    _channel = null;
+    await subscription?.cancel();
+    // Não aguarda: com handshake pendente (host que não responde) o close()
+    // só completaria quando a conexão se resolvesse — ou nunca.
+    if (channel != null) {
+      unawaited(channel.sink.close().catchError((Object _) {}));
+    }
+  }
+
+  bool createLobby({
+    required SecretMode secretMode,
+    required NumberRange range,
+  }) {
+    return _send('create_lobby', {
+      'secretMode': secretMode.name,
+      'maxRange': range.maxValue,
+    });
+  }
+
+  bool updateLobbyConfig({
+    required String matchId,
+    SecretMode? secretMode,
+    NumberRange? range,
+  }) {
+    return _send('update_lobby_config', {
+      'matchId': matchId,
+      if (secretMode != null) 'secretMode': secretMode.name,
+      if (range != null) 'maxRange': range.maxValue,
+    });
+  }
+
+  bool leaveLobby() => _send('leave_lobby', {});
+
+  bool sendInvite({
+    required String matchId,
+    required String targetNick,
+  }) {
+    return _send('send_invite', {
+      'matchId': matchId,
+      'targetNick': targetNick,
+    });
+  }
+
+  bool respondInvite({
+    required String inviteId,
+    required bool accepted,
+    PlayerColor? chosenColor,
+  }) {
+    return _send('respond_invite', {
+      'inviteId': inviteId,
+      'accepted': accepted,
+      if (chosenColor != null) 'chosenColor': chosenColor.name,
+    });
+  }
+
+  bool startMatch(String matchId) {
+    return _send('start_match', {'matchId': matchId});
+  }
+
+  bool submitSecret({
+    required String matchId,
+    required int secretNumber,
+  }) {
+    return _send('submit_secret', {
+      'matchId': matchId,
+      'secretNumber': secretNumber,
+    });
+  }
+
+  bool makeGuess({
+    required String matchId,
+    required String targetPlayerId,
+    required int guessValue,
+  }) {
+    return _send('make_guess', {
+      'matchId': matchId,
+      'targetPlayerId': targetPlayerId,
+      'guessValue': guessValue,
+    });
+  }
+
+  bool resync({String? matchId, required bool inLobby}) {
+    return _send('resync', {
+      'matchId': ?matchId,
+      'inLobby': inLobby,
+    });
+  }
+
+  bool _send(String action, Map<String, dynamic> payload) {
+    final channel = _channel;
+    if (channel == null || !_isConnected) return false;
+    channel.sink.add(jsonEncode({
+      'action': action,
+      'payload': payload,
+    }));
+    return true;
+  }
+
+  void dispose() {
+    disconnect();
+    _eventsController.close();
+  }
+}

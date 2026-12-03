@@ -1,2 +1,122 @@
-# game_number
-This project was created for fun and to test what I've learned. It is a game that can be played on mobile devices.
+# Random Number (`game_number`)
+
+Jogo mobile multiplayer local desenvolvido em **Flutter** (frontend) e **Dart** (backend), projetado para rodar localmente na mesma rede Wi-Fi.
+
+---
+
+## 1. Stack e Estrutura de Repositórios
+
+* **Frontend (Mobile):** Flutter `3.47.4` / Dart `3.13.3` — pasta atual (`game_number`)
+* **Backend (Servidor Local):** Dart `3.13.3` (`shelf`, `shelf_router`, `shelf_web_socket`) — pasta `../backend_game_number` (ou `C:\Users\maxue\OneDrive\Documentos\backend_game_number`)
+* **Comunicação:**
+  * **HTTP / REST:** Sincronização de perfil, consulta de painel, busca de jogadores online e criação de partida Single Player.
+  * **WebSocket:** Convites em tempo real pelo nick, sala/lobby, escolha de número secreto, turnos e palpites instantâneos.
+* **Persistência:** Armazenamento local no backend (arquivo JSON ou SQLite) para perfis, vitórias e XP; estado das partidas ativas em memória RAM.
+* **Conexão em Rede Local:** Os dispositivos mobile conectam-se ao **IP local** da máquina que executa o servidor Dart (ex.: `192.168.1.X:8080`).
+
+---
+
+## 2. Regras de Negócio
+
+### 2.1. Perfil, Nick e Cores
+* **Identidade fixa (`playerId`):** Cada dispositivo gera e salva um `UUID v4` localmente (`shared_preferences`). Isso permite que o jogador **troque seu nick quantas vezes quiser** sem perder vitórias, XP ou nível.
+* **Cores disponíveis (6 opções):** `Azul`, `Vermelho`, `Rosa`, `Amarelo`, `Verde` e `Roxo`.
+* **Restrição por partida:** Jogadores na mesma sala/partida **não podem ter o mesmo nick nem a mesma cor**.
+
+### 2.2. Painel do Usuário & Sistema de Nível (`Lvl 1` ao `Lvl 30`)
+* Cada jogador possui um painel próprio exibindo seu nick, cor, **vitórias**, partidas jogadas e barra de progresso de nível.
+* **Ganho de XP:**
+  * **Vitória:** `+10 XP` (e `+1` vitória contabilizada)
+  * **Derrota / Eliminação:** `+2 XP`
+* **Progressão de Nível:**
+  * Nível inicial: **Lvl 1** (`0 XP`)
+  * **Lvl 1 ao Lvl 29:** `100 XP` por nível (`2.800 XP` acumulados para chegar ao Lvl 29)
+  * **Lvl 29 para o Lvl 30:** `400 XP` (`3.200 XP` acumulados para chegar ao Lvl 30)
+  * Nível máximo: **Lvl 30**
+
+### 2.3. Modos de Jogo
+* **Single Player (1 vs Bot):** Partida contra um jogador virtual controlado por script no backend (estratégia baseada nos limites de Maior/Menor com variação aleatória, podendo ganhar ou perder).
+* **Multiplayer (2 a 5 jogadores):** Um jogador cria a sala e convida amigos pelo **nick**.
+
+### 2.4. Submodos de Número e Faixas
+* **Número Aleatório (`RANDOM`):** O servidor sorteia um número secreto para cada jogador.
+* **Número Escolhido (`CHOSEN`):** Cada jogador define secretamente o seu próprio número antes de os turnos iniciarem.
+* **Faixas disponíveis:** `100`, `150`, `200`, `300` (intervalo de `1` até o limite escolhido).
+
+### 2.5. Mecânica de Turnos, Dicas e Eliminação
+1. Apenas jogadores ainda não eliminados jogam na fila de turnos.
+2. Na sua vez, o jogador seleciona um oponente ativo (automático no 1v1) e envia um palpite.
+3. O servidor compara o palpite com o `secretNumber` do alvo:
+   * Se errar, retorna a dica **privada apenas para quem chutou** informando se o número secreto é **Maior** ou **Menor** que o palpite (os demais jogadores veem apenas que houve erro).
+   * Se acertar, o jogador alvo é **eliminado** da partida e o acerto é anunciado para todos.
+4. A partida continua eliminando jogadores até restar **apenas 1 sobrevivente**, que é declarado **vencedor** (`+10 XP`). Todos os eliminados recebem `+2 XP`.
+5. Por segurança, o `secretNumber` dos adversários nunca é enviado aos clientes enquanto eles estiverem ativos na partida.
+
+---
+
+## 3. Estrutura de Dados
+
+### Enums
+* `PlayerColor`: `blue`, `red`, `pink`, `yellow`, `green`, `purple`
+* `GameType`: `singlePlayer`, `multiplayer`
+* `SecretMode`: `random`, `chosen`
+* `NumberRange`: `100`, `150`, `200`, `300`
+* `MatchStatus`: `lobby`, `choosingNumbers`, `inProgress`, `finished`
+* `GuessHint`: `higher`, `lower`, `exact`
+
+### Modelos Principais
+* **`PlayerProfile`:** `id` (UUID), `nick`, `color`, `wins`, `losses`, `totalXp` (nível e progresso calculados de forma pura a partir de `totalXp`).
+* **`Invite`:** `inviteId`, `matchId`, `fromPlayerId`, `fromNick`, `toPlayerId`, `secretMode`, `maxRange`, `status`.
+* **`MatchState`:** `matchId`, `gameType`, `secretMode`, `maxRange`, `status`, `currentTurnPlayerId`, `winnerId`, `players` (`List<MatchPlayer>`), `history` (`List<GuessRecord>`).
+* **`MatchPlayer`:** `playerId`, `nick`, `color`, `isBot`, `isHost`, `hasChosenSecret`, `isEliminated`, `secretNumber?` (omitido para outros jogadores durante a partida).
+* **`GuessRecord`:** `turnNumber`, `fromPlayerId`, `targetPlayerId`, `guessValue`, `hint`, `createdAt`.
+
+---
+
+## 4. Contrato de Comunicação (Resumo)
+
+* **REST:**
+  * `POST /players/sync` — Cria/atualiza perfil (`id`, `nick`, `color`).
+  * `GET /players/{id}` — Retorna dados do painel do jogador.
+  * `GET /players/online?nick=...` — Busca jogadores online para convite.
+  * `POST /matches/single` — Inicia partida Single Player contra o Bot.
+* **WebSocket (`/ws?playerId=...`):**
+  * Cliente → Servidor: `create_lobby`, `send_invite`, `respond_invite`, `start_match`, `submit_secret`, `make_guess`.
+  * Servidor → Cliente: `invite_received`, `lobby_updated`, `match_state`, `guess_result`, `match_finished`, `error_event`.
+
+---
+
+## 5. Estrutura de Pastas Planejada
+
+### Frontend (`game_number/lib`)
+* `core/theme/` — Paleta das 6 cores e tema visual.
+* `core/network/` — Cliente HTTP e cliente WebSocket (configurável por IP local).
+* `core/storage/` — Persistência do `playerId` e IP do servidor.
+* `models/` — Modelos Dart (`PlayerProfile`, `MatchState`, `LevelProgress`, etc.).
+* `features/onboarding/` — Escolha inicial de nick e cor.
+* `features/dashboard/` — Painel do jogador (vitórias, barra Lvl 1–30, edição de perfil).
+* `features/lobby/` — Seleção de modos, convites por nick e sala de espera.
+* `features/game/` — Escolha do número secreto, turnos, histórico de dicas e resultado.
+
+### Backend (`backend_game_number`)
+* `bin/server.dart` — Servidor HTTP + WebSocket na porta `8080`.
+* `lib/models/` — Modelos compartilhados e enums.
+* `lib/services/` — `player_service.dart`, `lobby_service.dart`, `match_engine.dart`, `bot_ai.dart`.
+* `lib/storage/` — Persistência local em JSON/SQLite.
+* `lib/routes/` — Rotas REST e handler WebSocket.
+
+
+---
+
+## 6. Assets Visuais e Animações (dotLottie & Rive)
+
+Os assets adicionados em `src/img/` utilizam **dotLottie (`.lottie`)** e **Rive (`.riv`)** (dependências recomendadas no Flutter: `lottie` + `dotlottie_loader` para `.lottie`, e `rive` para `.riv`):
+
+* **Capa / Splash de Entrada:** `src/img/homeScreen/imgLotti/game_asset.lottie`
+* **Barra de XP / Nível:** `src/img/candy-progress.riv`
+* **Recompensa de XP (`+10` / `+2`):** `src/img/coin.riv`
+* **Vitória na Partida:** `src/img/confetti-rain.riv`
+* **Level Up:** `src/img/treasure-chest.riv`
+* **Loading / Aguardando Turno:** `src/img/spark-spinner.riv`
+* **Botões Animados:** `src/img/duo-button.riv`, `src/img/shine-button.riv`
+* **Efeitos / Personagem:** `src/img/follow-eyes.riv`, `src/img/orange-fog.riv`

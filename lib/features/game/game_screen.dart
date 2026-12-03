@@ -1,0 +1,822 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/constants/game_assets.dart';
+import '../../core/state/game_controller.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/reconnecting_banner.dart';
+import '../../core/widgets/safe_rive_asset.dart';
+import '../../models/game_models.dart';
+
+class GameScreen extends StatefulWidget {
+  final GameController controller;
+  final VoidCallback onExitToDashboard;
+
+  const GameScreen({
+    super.key,
+    required this.controller,
+    required this.onExitToDashboard,
+  });
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  final _secretController = TextEditingController();
+  final _guessController = TextEditingController();
+  String? _selectedTargetId;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onUpdate);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onUpdate);
+    _secretController.dispose();
+    _guessController.dispose();
+    super.dispose();
+  }
+
+  void _onUpdate() {
+    if (!mounted) return;
+    final err = widget.controller.errorMessage;
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      widget.controller.consumeMessages();
+    }
+  }
+
+  void _submitSecret(MatchState match) {
+    final value = int.tryParse(_secretController.text.trim());
+    if (value == null || value < 1 || value > match.maxRange) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Digite um número válido entre 1 e ${match.maxRange}.'),
+        ),
+      );
+      return;
+    }
+    widget.controller.submitSecretNumber(value);
+    _secretController.clear();
+  }
+
+  void _submitGuess(MatchState match, List<MatchPlayer> aliveOpponents) {
+    if (aliveOpponents.isEmpty) return;
+
+    final targetId = aliveOpponents.length == 1
+        ? aliveOpponents.first.playerId
+        : _selectedTargetId;
+    if (targetId == null ||
+        !aliveOpponents.any((p) => p.playerId == targetId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecione qual jogador você quer tentar acertar.'),
+        ),
+      );
+      return;
+    }
+
+    final guess = int.tryParse(_guessController.text.trim());
+    if (guess == null || guess < 1 || guess > match.maxRange) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Digite um palpite entre 1 e ${match.maxRange}.'),
+        ),
+      );
+      return;
+    }
+
+    widget.controller.submitGuess(
+      targetPlayerId: targetId,
+      guessValue: guess,
+    );
+    _guessController.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final match = widget.controller.currentMatch;
+        if (match == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Partida')),
+            body: Center(
+              child: FilledButton(
+                onPressed: widget.onExitToDashboard,
+                child: const Text('Voltar ao Painel'),
+              ),
+            ),
+          );
+        }
+
+        switch (match.status) {
+          case MatchStatus.lobby:
+          case MatchStatus.choosingNumbers:
+            return _buildChoosingPhase(match);
+          case MatchStatus.inProgress:
+            return _buildPlayingPhase(match);
+          case MatchStatus.finished:
+            return _buildFinishedPhase(match);
+        }
+      },
+    );
+  }
+
+  Widget _buildChoosingPhase(MatchState match) {
+    final me = match.players.firstWhere(
+      (p) => p.playerId == widget.controller.playerId,
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Faixa: 1 - ${match.maxRange}'),
+        automaticallyImplyLeading: false,
+        bottom: ReconnectingBanner(visible: widget.controller.showReconnecting),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 110,
+                    child: SafeRiveAsset(
+                      assetPath: me.hasChosenSecret
+                          ? GameAssets.sparkSpinner
+                          : GameAssets.followEyes,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    me.hasChosenSecret
+                        ? 'Número secreto definido (${me.secretNumber})!'
+                        : 'Escolha seu Número Secreto',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    me.hasChosenSecret
+                        ? 'Aguardando os demais jogadores definirem os seus números...'
+                        : 'Escolha um número entre 1 e ${match.maxRange}. Os outros jogadores vão tentar descobrir!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 20),
+                  if (!me.hasChosenSecret) ...[
+                    TextField(
+                      controller: _secretController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: '1 a ${match.maxRange}',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: () => _submitSecret(match),
+                        child: const Text(
+                          'CONFIRMAR NÚMERO SECRETO',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  ...match.players.map((p) {
+                    final c = AppColors.fromPlayerColor(p.color);
+                    return ListTile(
+                      leading: CircleAvatar(backgroundColor: c, radius: 12),
+                      title: Text(p.nick),
+                      trailing: Icon(
+                        p.hasChosenSecret
+                            ? Icons.check_circle_rounded
+                            : Icons.hourglass_top_rounded,
+                        color: p.hasChosenSecret
+                            ? AppColors.success
+                            : AppColors.gold,
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayingPhase(MatchState match) {
+    final myId = widget.controller.playerId;
+    final me = match.players.firstWhere((p) => p.playerId == myId);
+    final isMyTurn = match.currentTurnPlayerId == myId && !me.isEliminated;
+    final currentPlayer = match.players.firstWhere(
+      (p) => p.playerId == match.currentTurnPlayerId,
+      orElse: () => match.players.first,
+    );
+
+    final aliveOpponents = match.players
+        .where((p) => p.playerId != myId && !p.isEliminated)
+        .toList();
+
+    if (aliveOpponents.length == 1) {
+      _selectedTargetId = aliveOpponents.first.playerId;
+    } else if (_selectedTargetId != null &&
+        !aliveOpponents.any((p) => p.playerId == _selectedTargetId)) {
+      _selectedTargetId = null;
+    }
+
+    // Dicas privadas apenas do jogador atual para destacar na tela.
+    final myGuesses = match.history
+        .where((g) => g.fromPlayerId == myId)
+        .toList()
+        .reversed
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Faixa: 1 - ${match.maxRange}'),
+        automaticallyImplyLeading: false,
+        bottom: ReconnectingBanner(visible: widget.controller.showReconnecting),
+        actions: [
+          if (me.secretNumber != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceLight,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Seu Nº: ${me.secretNumber}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.gold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              children: [
+                // Lista de jogadores vivos/eliminados
+                SizedBox(
+                  height: 86,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    itemCount: match.players.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final p = match.players[index];
+                      final c = AppColors.fromPlayerColor(p.color);
+                      final isTurn = p.playerId == match.currentTurnPlayerId;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.isEliminated
+                              ? AppColors.surface.withValues(alpha: 0.45)
+                              : AppColors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isTurn ? AppColors.gold : c,
+                            width: isTurn ? 2.4 : 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: p.isEliminated ? Colors.grey : c,
+                              radius: 10,
+                              child: p.isBot
+                                  ? const Icon(
+                                      Icons.smart_toy_rounded,
+                                      size: 12,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.nick,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    decoration: p.isEliminated
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: p.isEliminated
+                                        ? AppColors.textSecondary
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  p.isEliminated
+                                      ? 'Eliminado (${p.secretNumber ?? "?"})'
+                                      : (isTurn ? 'Jogando...' : 'Vivo'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: p.isEliminated
+                                        ? AppColors.danger
+                                        : (isTurn
+                                            ? AppColors.gold
+                                            : AppColors.success),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                // Área da jogada atual
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isMyTurn
+                            ? AppColors.accent
+                            : AppColors.surfaceLight,
+                      ),
+                    ),
+                    child: me.isEliminated
+                        ? const Text(
+                            'Você foi eliminado desta partida, mas pode acompanhar até o final (você receberá +2 XP).',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.danger),
+                          )
+                        : (isMyTurn
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Text(
+                                    'SUA VEZ DE CHUTAR!',
+                                    style: TextStyle(
+                                      color: AppColors.accent,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (aliveOpponents.length > 1) ...[
+                                    const Text(
+                                      'Escolha o oponente:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: aliveOpponents.map((opp) {
+                                        final selected =
+                                            _selectedTargetId == opp.playerId;
+                                        final c =
+                                            AppColors.fromPlayerColor(opp.color);
+                                        return ChoiceChip(
+                                          selected: selected,
+                                          selectedColor: c,
+                                          label: Text(
+                                            opp.nick,
+                                            style: TextStyle(
+                                              color: selected
+                                                  ? AppColors.foregroundFor(
+                                                      opp.color,
+                                                    )
+                                                  : AppColors.textPrimary,
+                                            ),
+                                          ),
+                                          onSelected: (_) {
+                                            setState(() =>
+                                                _selectedTargetId = opp.playerId);
+                                          },
+                                        );
+                                      }).toList(),
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ] else if (aliveOpponents.length == 1) ...[
+                                    Text(
+                                      'Alvo: ${aliveOpponents.first.nick}',
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                  ],
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _guessController,
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter.digitsOnly,
+                                          ],
+                                          decoration: InputDecoration(
+                                            labelText:
+                                                'Palpite (1-${match.maxRange})',
+                                            border: const OutlineInputBorder(),
+                                            isDense: true,
+                                          ),
+                                          onSubmitted: (_) => _submitGuess(
+                                            match,
+                                            aliveOpponents,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      SizedBox(
+                                        height: 48,
+                                        child: FilledButton(
+                                          onPressed: () => _submitGuess(
+                                            match,
+                                            aliveOpponents,
+                                          ),
+                                          child: const Text(
+                                            'CHUTAR',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: SafeRiveAsset(
+                                      assetPath: GameAssets.sparkSpinner,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'Aguardando jogada de ${currentPlayer.nick}...',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )),
+                  ),
+                ),
+
+                if (myGuesses.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: _PrivateHintBanner(lastGuess: myGuesses.first),
+                  ),
+
+                // Histórico da partida
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: match.history.length,
+                    itemBuilder: (context, index) {
+                      final rec = match.history[match.history.length - 1 - index];
+                      return _HistoryTile(record: rec, myId: myId);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFinishedPhase(MatchState match) {
+    final myId = widget.controller.playerId;
+    final iWon = match.winnerId == myId;
+    final winner = match.players.firstWhere(
+      (p) => p.playerId == match.winnerId,
+      orElse: () => match.players.first,
+    );
+    final xpGained =
+        widget.controller.lastXpGained ?? match.xpGainedByPlayer[myId] ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Fim de Partida'),
+        automaticallyImplyLeading: false,
+      ),
+      body: Stack(
+        children: [
+          if (iWon)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: SafeRiveAsset(
+                  assetPath: GameAssets.confettiRain,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.controller.didLevelUpLastMatch) ...[
+                        const SizedBox(
+                          height: 110,
+                          child: SafeRiveAsset(
+                            assetPath: GameAssets.treasureChest,
+                          ),
+                        ),
+                        const Text(
+                          'VOCÊ SUBIU DE NÍVEL!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.gold,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ] else ...[
+                        const SizedBox(
+                          height: 86,
+                          child: SafeRiveAsset(assetPath: GameAssets.coin),
+                        ),
+                      ],
+                      Text(
+                        iWon ? 'VITÓRIA!' : '${winner.nick} Venceu!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          color: iWon ? AppColors.gold : AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                width: 26,
+                                height: 26,
+                                child: SafeRiveAsset(assetPath: GameAssets.coin),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '+$xpGained XP ganhos',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.gold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Números Revelados',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ...match.players.map((p) {
+                              final c = AppColors.fromPlayerColor(p.color);
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundColor: c,
+                                  radius: 12,
+                                ),
+                                title: Text(p.nick),
+                                subtitle: Text(
+                                  p.playerId == match.winnerId
+                                      ? 'Sobrevivente Vencedor'
+                                      : 'Eliminado',
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                trailing: Text(
+                                  'Nº ${p.secretNumber ?? "?"}',
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        height: 54,
+                        child: FilledButton(
+                          onPressed: () {
+                            widget.controller.exitFinishedMatch();
+                            widget.onExitToDashboard();
+                          },
+                          child: const Text(
+                            'VOLTAR AO PAINEL',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrivateHintBanner extends StatelessWidget {
+  final GuessRecord lastGuess;
+
+  const _PrivateHintBanner({required this.lastGuess});
+
+  @override
+  Widget build(BuildContext context) {
+    final String text;
+    final Color color;
+    switch (lastGuess.hint) {
+      case GuessHint.higher:
+        text =
+            'Dica privada: o número de ${lastGuess.targetNick} é MAIOR que ${lastGuess.guessValue}.';
+        color = AppColors.accent;
+      case GuessHint.lower:
+        text =
+            'Dica privada: o número de ${lastGuess.targetNick} é MENOR que ${lastGuess.guessValue}.';
+        color = AppColors.gold;
+      case GuessHint.exact:
+        text =
+            'Você acertou o número de ${lastGuess.targetNick} (${lastGuess.guessValue})!';
+        color = AppColors.success;
+      case GuessHint.hidden:
+        text = '';
+        color = AppColors.textSecondary;
+    }
+
+    if (text.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: color, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class _HistoryTile extends StatelessWidget {
+  final GuessRecord record;
+  final String myId;
+
+  const _HistoryTile({required this.record, required this.myId});
+
+  @override
+  Widget build(BuildContext context) {
+    final isMine = record.fromPlayerId == myId;
+    final String subtitle;
+    final Color badgeColor;
+
+    switch (record.hint) {
+      case GuessHint.higher:
+        subtitle = 'MAIOR que ${record.guessValue} (dica privada)';
+        badgeColor = AppColors.accent;
+      case GuessHint.lower:
+        subtitle = 'MENOR que ${record.guessValue} (dica privada)';
+        badgeColor = AppColors.gold;
+      case GuessHint.exact:
+        subtitle = 'ACERTOU (${record.guessValue}) e eliminou ${record.targetNick}!';
+        badgeColor = AppColors.success;
+      case GuessHint.hidden:
+        subtitle = 'Errou o palpite ${record.guessValue} (dica privada)';
+        badgeColor = AppColors.textSecondary;
+    }
+
+    return Card(
+      color: AppColors.surface,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: badgeColor.withValues(alpha: 0.2),
+          child: Text(
+            '#${record.turnNumber}',
+            style: TextStyle(
+              color: badgeColor,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        title: Text(
+          '${isMine ? "Você" : record.fromNick} → ${record.targetNick}',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(color: badgeColor),
+        ),
+      ),
+    );
+  }
+}

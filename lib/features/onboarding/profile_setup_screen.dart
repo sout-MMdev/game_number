@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+
+import '../../core/constants/game_assets.dart';
+import '../../core/state/game_controller.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/safe_rive_asset.dart';
+import '../../models/game_models.dart';
+
+class ProfileSetupScreen extends StatefulWidget {
+  final GameController controller;
+  final bool isEditing;
+  final VoidCallback onSaved;
+
+  const ProfileSetupScreen({
+    super.key,
+    required this.controller,
+    this.isEditing = false,
+    required this.onSaved,
+  });
+
+  @override
+  State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
+}
+
+class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+  late final TextEditingController _nickController;
+  late PlayerColor _selectedColor;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = widget.controller.profile;
+    _nickController = TextEditingController(
+      text: profile?.nick ?? widget.controller.savedNick ?? '',
+    );
+    _selectedColor =
+        profile?.color ?? widget.controller.savedColor ?? PlayerColor.blue;
+  }
+
+  @override
+  void dispose() {
+    _nickController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final nick = _nickController.text.trim();
+    if (nick.length < 2 || nick.length > 16) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Escolha um nick entre 2 e 16 caracteres.'),
+        ),
+      );
+      return;
+    }
+
+    final ok = await widget.controller.syncProfile(
+      nick: nick,
+      color: _selectedColor,
+    );
+    if (!mounted) return;
+
+    if (ok) {
+      widget.onSaved();
+    } else if (widget.controller.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.controller.errorMessage!)),
+      );
+      widget.controller.consumeMessages();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorValue = AppColors.fromPlayerColor(_selectedColor);
+
+    return Scaffold(
+      appBar: widget.isEditing
+          ? AppBar(title: const Text('Editar Perfil'))
+          : null,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: AnimatedBuilder(
+                animation: widget.controller,
+                builder: (context, _) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          width: 112,
+                          height: 112,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: colorValue.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: colorValue, width: 4),
+                          ),
+                          child: const SafeRiveAsset(
+                            assetPath: GameAssets.followEyes,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        widget.isEditing
+                            ? 'Personalize seu Jogador'
+                            : 'Crie seu Jogador',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Você pode trocar seu nick e cor quantas vezes quiser. Em uma mesma partida, cada jogador precisa ter nick e cor únicos.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      TextField(
+                        controller: _nickController,
+                        maxLength: 16,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: 'Seu Nick',
+                          hintText: 'Ex.: Maxuel',
+                          prefixIcon: Icon(Icons.person_rounded),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Escolha a cor do seu personagem:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: PlayerColor.values.map((color) {
+                          final selected = color == _selectedColor;
+                          final c = AppColors.fromPlayerColor(color);
+                          final fg = AppColors.foregroundFor(color);
+                          return ChoiceChip(
+                            selected: selected,
+                            showCheckmark: true,
+                            checkmarkColor: fg,
+                            selectedColor: c,
+                            backgroundColor: AppColors.surface,
+                            side: BorderSide(
+                              color: selected ? Colors.white : c,
+                              width: selected ? 2 : 1.2,
+                            ),
+                            label: Text(
+                              color.labelPt,
+                              style: TextStyle(
+                                color: selected ? fg : AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            avatar: CircleAvatar(
+                              backgroundColor: c,
+                              radius: 8,
+                            ),
+                            onSelected: (_) {
+                              setState(() => _selectedColor = color);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed:
+                              widget.controller.isLoading ? null : _submit,
+                          child: widget.controller.isLoading
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                )
+                              : Text(
+                                  widget.isEditing
+                                      ? 'SALVAR ALTERAÇÕES'
+                                      : 'IR PARA O PAINEL',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,82 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../models/game_models.dart';
+
+/// Persistência local do identificador do dispositivo e configurações do servidor.
+class LocalStorage {
+  static const _keyPlayerId = 'rn_player_id';
+  static const _keyServerHost = 'rn_server_host';
+  static const _keyLastNick = 'rn_last_nick';
+  static const _keyLastColor = 'rn_last_color';
+
+  static String get defaultServerHost {
+    if (kIsWeb && Uri.base.host.isNotEmpty) {
+      return '${Uri.base.host}:8080';
+    }
+    return '127.0.0.1:8080';
+  }
+
+  final SharedPreferences _prefs;
+
+  LocalStorage._(this._prefs);
+
+  static Future<LocalStorage> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    return LocalStorage._(prefs);
+  }
+
+  Future<String> getOrCreatePlayerId() async {
+    final existing = _prefs.getString(_keyPlayerId);
+    if (existing != null && existing.isNotEmpty) {
+      return existing;
+    }
+    final generated = const Uuid().v4();
+    await _prefs.setString(_keyPlayerId, generated);
+    return generated;
+  }
+
+  String get serverHost {
+    final saved = _prefs.getString(_keyServerHost);
+    if (saved == null || saved.isEmpty) {
+      return defaultServerHost;
+    }
+    // Se abriu via Web usando o IP da rede local e ainda tinha 127.0.0.1 salvo,
+    // ajusta automaticamente para o host da página.
+    if (kIsWeb &&
+        saved.startsWith('127.0.0.1') &&
+        Uri.base.host.isNotEmpty &&
+        Uri.base.host != '127.0.0.1' &&
+        Uri.base.host != 'localhost') {
+      return defaultServerHost;
+    }
+    return saved;
+  }
+
+  Future<void> setServerHost(String host) async {
+    var cleaned = host
+        .trim()
+        .replaceFirst(RegExp(r'^https?://'), '')
+        .replaceFirst(RegExp(r'^wss?://'), '')
+        .replaceAll(RegExp(r'/+$'), '');
+    if (cleaned.isEmpty) {
+      cleaned = defaultServerHost;
+    } else if (!cleaned.contains(':')) {
+      cleaned = '$cleaned:8080';
+    }
+    await _prefs.setString(_keyServerHost, cleaned);
+  }
+
+  String? get lastNick => _prefs.getString(_keyLastNick);
+
+  PlayerColor? get lastColor {
+    final raw = _prefs.getString(_keyLastColor);
+    return raw != null ? PlayerColor.fromKey(raw) : null;
+  }
+
+  Future<void> saveProfileDraft(String nick, PlayerColor color) async {
+    await _prefs.setString(_keyLastNick, nick);
+    await _prefs.setString(_keyLastColor, color.name);
+  }
+}
