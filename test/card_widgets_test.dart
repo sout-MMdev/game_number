@@ -28,12 +28,14 @@ void main() {
     required List<CardType> cards,
     required bool canUseActive,
     ValueChanged<CardType>? onUse,
+    ValueChanged<CardType>? onInfo,
   }) => MaterialApp(
     home: Scaffold(
       body: CardTray(
         cards: cards,
         canUseActive: canUseActive,
         onUse: onUse ?? (_) {},
+        onInfo: onInfo,
       ),
     ),
   );
@@ -50,6 +52,24 @@ void main() {
 
     await tester.tap(find.text('Escudo'));
     await tester.pump();
+    expect(used, isEmpty);
+  });
+
+  testWidgets('tocar carta reativa pede a descrição, sem usar', (tester) async {
+    final used = <CardType>[];
+    final info = <CardType>[];
+    await tester.pumpWidget(
+      tray(
+        cards: const [CardType.shield],
+        canUseActive: true,
+        onUse: used.add,
+        onInfo: info.add,
+      ),
+    );
+
+    await tester.tap(find.text('Escudo'));
+    await tester.pump();
+    expect(info, [CardType.shield]);
     expect(used, isEmpty);
   });
 
@@ -85,6 +105,7 @@ void main() {
       ValueChanged<bool>? onShield,
       ValueChanged<bool>? onFireball,
       ValueChanged<int>? onNewSecret,
+      int? currentNumber,
     }) => MaterialApp(
       home: Scaffold(
         body: CardPromptPanel(
@@ -94,6 +115,7 @@ void main() {
           onShield: onShield ?? (_) {},
           onFireball: onFireball ?? (_) {},
           onNewSecret: onNewSecret ?? (_) {},
+          currentNumber: currentNumber,
         ),
       ),
     );
@@ -137,7 +159,7 @@ void main() {
         panel(pr(PromptKind.fireball), onFireball: answers.add),
       );
       expect(
-        find.text('❄️ Você está congelado. Usar ☄️ Bola de fogo?'),
+        find.text('❄️ Gelo na sua vez! Usar ☄️ Bola de fogo?'),
         findsOneWidget,
       );
       await tester.tap(find.text('USAR BOLA DE FOGO'));
@@ -170,6 +192,33 @@ void main() {
       await tester.tap(find.text('CONFIRMAR'));
       await tester.pump();
       expect(sent, [57]);
+    });
+
+    testWidgets('número novo igual ao atual é recusado na hora', (
+      tester,
+    ) async {
+      final sent = <int>[];
+      await tester.pumpWidget(
+        panel(
+          pr(PromptKind.newSecret, seconds: 20),
+          onNewSecret: sent.add,
+          currentNumber: 42,
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), '42');
+      await tester.tap(find.text('CONFIRMAR'));
+      await tester.pump();
+      expect(
+        find.text('Escolha um número diferente do atual.'),
+        findsOneWidget,
+      );
+      expect(sent, isEmpty);
+
+      await tester.enterText(find.byType(TextField), '43');
+      await tester.tap(find.text('CONFIRMAR'));
+      await tester.pump();
+      expect(sent, [43]);
     });
 
     testWidgets('quem espera vê Aguardando {nick}', (tester) async {
@@ -260,6 +309,16 @@ void main() {
         await tester.pumpWidget(tile(e));
         expect(find.text(text), findsOneWidget);
       }
+
+      await check(
+        const MatchEvent(
+          seq: 0,
+          afterGuess: 0,
+          kind: MatchEventKind.frozenSkipped,
+          actorId: 'p2',
+        ),
+        '❄️ Gelo: Bia perdeu a vez',
+      );
 
       await check(
         const MatchEvent(
@@ -430,7 +489,7 @@ void main() {
       );
 
       expect(find.byType(CardTray), findsNothing);
-      expect(find.textContaining('🂠'), findsNothing);
+      expect(find.byIcon(Icons.style), findsNothing);
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text('CHUTAR'), findsOneWidget);
       expect(find.textContaining('Raio'), findsNothing);
@@ -441,11 +500,81 @@ void main() {
       final controller = await pump(tester, match(myCards: [CardType.freeze]));
 
       expect(find.byType(CardTray), findsOneWidget);
-      expect(find.textContaining('🂠 2'), findsOneWidget);
+      // Contagem de cartas: ícone (a fonte do navegador não tem 🂠) + número.
+      expect(find.byIcon(Icons.style), findsNWidgets(2));
+      expect(find.text('2'), findsOneWidget);
+      expect(find.textContaining('🂠'), findsNothing);
+
       await tester.tap(find.text('Congelar'));
+      await tester.pumpAndSettle();
+
+      // Um só adversário: pede confirmação e explica a carta.
+      expect(controller.cardUses, isEmpty);
+      expect(find.text('❄️ Congelar'), findsOneWidget);
+      expect(find.text(CardType.freeze.descriptionPt), findsOneWidget);
+      expect(find.text('Usar em Bia'), findsOneWidget);
+
+      await tester.tap(find.text('Usar em Bia'));
+      await tester.pumpAndSettle();
+      expect(controller.cardUses, [(CardType.freeze, 'p2', null)]);
+      controller.dispose();
+    });
+
+    testWidgets('Cancelar na confirmação não envia nada', (tester) async {
+      final controller = await pump(tester, match(myCards: [CardType.freeze]));
+
+      await tester.tap(find.text('Congelar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Usar em Bia'), findsNothing);
+      expect(controller.cardUses, isEmpty);
+      controller.dispose();
+    });
+
+    testWidgets('tocar o Escudo mostra a descrição e não usa a carta', (
+      tester,
+    ) async {
+      final controller = await pump(tester, match(myCards: [CardType.shield]));
+
+      await tester.tap(find.text('Escudo'));
       await tester.pump();
 
-      expect(controller.cardUses, [(CardType.freeze, 'p2', null)]);
+      expect(
+        find.textContaining(CardType.shield.descriptionPt),
+        findsOneWidget,
+      );
+      expect(controller.cardUses, isEmpty);
+      controller.dispose();
+    });
+
+    testWidgets('o palpite é limpo depois de chutar, inclusive com Raio', (
+      tester,
+    ) async {
+      final controller = await pump(tester, match());
+
+      await tester.enterText(find.byType(TextField), '50');
+      await tester.tap(find.text('CHUTAR'));
+      await tester.pump();
+      expect(controller.guesses, [('p2', 50)]);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+
+      // Digitou algo e foi atingido pelo Raio: o chute sorteado limpa o campo.
+      await tester.enterText(find.byType(TextField), '77');
+      controller.setMatch(match(meLightning: true));
+      await tester.pump();
+      await tester.tap(find.text('CHUTAR ⚡'));
+      await tester.pump();
+      controller.setMatch(match());
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
       controller.dispose();
     });
 
@@ -468,6 +597,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Usar ❄️ Congelar em quem?'), findsOneWidget);
+      expect(find.text(CardType.freeze.descriptionPt), findsOneWidget);
       final dialog = find.byType(SimpleDialog);
       expect(
         find.descendant(of: dialog, matching: find.text('Bia')),
@@ -546,6 +676,7 @@ void main() {
       await tester.tap(find.text('Coringa: trocar número'));
       await tester.pumpAndSettle();
       expect(find.text('Escolha seu número novo (1 a 100)'), findsOneWidget);
+      expect(find.text(CardType.swapNumber.descriptionPt), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).last, '42');
       await tester.tap(find.text('CONFIRMAR'));
@@ -686,7 +817,7 @@ void main() {
       );
 
       final order = [
-        find.text('❄️ Você estava congelado e perdeu a vez'),
+        find.text('❄️ Gelo: você perdeu a vez'),
         find.text('Bia → Maxuel'),
         find.text('Bia usou ❄️ Congelar em você'),
         find.text('Você → Bia'),

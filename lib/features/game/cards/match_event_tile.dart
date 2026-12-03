@@ -55,7 +55,9 @@ class MatchEventTile extends StatelessWidget {
           _ => null,
         };
       case MatchEventKind.frozenSkipped:
-        return '❄️ ${actor()} estava congelado e perdeu a vez';
+        return e.actorId == myId
+            ? '❄️ Gelo: você perdeu a vez'
+            : '❄️ Gelo: ${nickOf(e.actorId)} perdeu a vez';
       case MatchEventKind.fireballUsed:
         return '☄️ ${actor()} usou Bola de fogo e quebrou o gelo';
       case MatchEventKind.shieldActivated:

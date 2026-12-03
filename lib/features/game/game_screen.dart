@@ -115,6 +115,16 @@ class _GameScreenState extends State<GameScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  void _onCardInfo(CardType card) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${card.emoji} ${card.labelPt}: ${card.descriptionPt}'),
+        ),
+      );
+  }
+
   Future<void> _onUseCard(
     MatchState match,
     MatchPlayer me,
@@ -151,7 +161,13 @@ class _GameScreenState extends State<GameScreen> {
     }
     final String? targetId;
     if (targets.length == 1) {
-      targetId = targets.first.playerId;
+      // Sempre confirma: usar a carta não tem volta.
+      final ok = await showCardConfirmDialog(
+        context,
+        card: card,
+        target: targets.first,
+      );
+      targetId = ok ? targets.first.playerId : null;
     } else {
       targetId = await showCardTargetDialog(
         context,
@@ -187,6 +203,7 @@ class _GameScreenState extends State<GameScreen> {
     // Com Raio o número é sorteado pelo servidor: não enviamos palpite.
     if (lightning) {
       widget.controller.submitGuess(targetPlayerId: targetId);
+      _guessController.clear();
       return;
     }
 
@@ -485,14 +502,27 @@ class _GameScreenState extends State<GameScreen> {
                                   ),
                                 ),
                                 if (match.cardsEnabled && !p.isEliminated)
-                                  Text(
-                                    '🂠 ${p.cards.isNotEmpty ? p.cards.length : p.cardCount}'
-                                    '${p.isFrozen ? ' ❄️' : ''}'
-                                    '${p.hasLightning ? ' ⚡' : ''}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary,
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Ícone no lugar de 🂠: o navegador não
+                                      // tem fonte para esse caractere.
+                                      const Icon(
+                                        Icons.style,
+                                        size: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${p.cards.isNotEmpty ? p.cards.length : p.cardCount}'
+                                        '${p.isFrozen ? ' ❄️' : ''}'
+                                        '${p.hasLightning ? ' ⚡' : ''}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                               ],
                             ),
@@ -516,6 +546,7 @@ class _GameScreenState extends State<GameScreen> {
                           match.shieldDuel == null,
                       onUse: (card) =>
                           _onUseCard(match, me, aliveOpponents, card),
+                      onInfo: _onCardInfo,
                     ),
                   ),
 
@@ -544,6 +575,7 @@ class _GameScreenState extends State<GameScreen> {
                                   prompt: match.pendingPrompt!,
                                   nickOf: nickOf,
                                   maxRange: match.maxRange,
+                                  currentNumber: me.secretNumber,
                                   onShield: widget.controller.respondShield,
                                   onFireball: widget.controller.respondFireball,
                                   onNewSecret:

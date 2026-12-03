@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../models/game_models.dart';
 
 /// Pergunta em quem usar [card]. Devolve o id do alvo, ou null se cancelou.
@@ -14,6 +15,13 @@ Future<String?> showCardTargetDialog(
     builder: (context) => SimpleDialog(
       title: Text('Usar ${card.emoji} ${card.labelPt} em quem?'),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+          child: Text(
+            card.descriptionPt,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
         for (final t in targets)
           SimpleDialogOption(
             onPressed: () => Navigator.of(context).pop(t.playerId),
@@ -22,6 +30,32 @@ Future<String?> showCardTargetDialog(
       ],
     ),
   );
+}
+
+/// Confirma o uso de [card] em [target], explicando o que ela faz.
+Future<bool> showCardConfirmDialog(
+  BuildContext context, {
+  required CardType card,
+  required MatchPlayer target,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('${card.emoji} ${card.labelPt}'),
+      content: Text(card.descriptionPt),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text('Usar em ${target.nick}'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
 }
 
 /// Pede o número novo do Coringa: 1..[maxRange] e diferente de [current].
@@ -75,19 +109,32 @@ class _SwapNumberDialogState extends State<_SwapNumberDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text('Escolha seu número novo (1 a ${widget.maxRange})'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-        decoration: InputDecoration(
-          hintText: '1 a ${widget.maxRange}',
-          errorText: _error,
-          border: const OutlineInputBorder(),
-        ),
-        onSubmitted: (_) => _confirm(),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              CardType.swapNumber.descriptionPt,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+            decoration: InputDecoration(
+              hintText: '1 a ${widget.maxRange}',
+              errorText: _error,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _confirm(),
+          ),
+        ],
       ),
       actions: [
         TextButton(

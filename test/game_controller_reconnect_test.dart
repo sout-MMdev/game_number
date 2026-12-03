@@ -1,5 +1,7 @@
 // Testes com I/O real (WebSocket local): usam `test()` e não `testWidgets()`,
 // porque o binding de testes do Flutter bloqueia requisições HTTP reais.
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_number/core/network/api_client.dart';
 import 'package:game_number/core/network/ws_client.dart';
@@ -59,44 +61,79 @@ void main() {
     await server.close();
   });
 
-  test('após reconectar com partida em andamento envia resync com o matchId',
-      () async {
+  test(
+    'após reconectar com partida em andamento envia resync com o matchId',
+    () async {
+      await setUpController();
+      expect(
+        await controller.startSinglePlayer(
+          secretMode: SecretMode.random,
+          range: NumberRange.r100,
+        ),
+        isTrue,
+      );
+
+      await server.sockets.first.close();
+      await waitFor(() => server.sockets.length == 2);
+      await waitFor(() => resyncMessages().length >= 2);
+
+      expect(resyncMessages().last, {
+        'action': 'resync',
+        'payload': {'matchId': 'm1', 'inLobby': false},
+      });
+    },
+  );
+
+  test('ao conectar sem nada em memória envia resync sem matchId e adota a '
+      'partida devolvida com o aviso pendente', () async {
     await setUpController();
-    expect(
-      await controller.startSinglePlayer(
-        secretMode: SecretMode.random,
-        range: NumberRange.r100,
-      ),
-      isTrue,
+
+    expect(resyncMessages().first, {
+      'action': 'resync',
+      'payload': {'inLobby': false},
+    });
+    expect(controller.currentMatch, isNull);
+
+    final match = jsonDecode(_matchJson) as Map<String, dynamic>;
+    match['pendingPrompt'] = {
+      'id': 'pr1',
+      'kind': 'shield',
+      'playerId': 'p1',
+      'attackerId': 'bot1',
+      'deadline': DateTime.now()
+          .add(const Duration(seconds: 20))
+          .toUtc()
+          .toIso8601String(),
+    };
+    server.sockets.first.add(
+      jsonEncode({'event': 'match_state', 'payload': match}),
     );
+    await waitFor(() => controller.currentMatch != null);
 
-    await server.sockets.first.close();
-    await waitFor(() => server.sockets.length == 2);
-    await waitFor(() => resyncMessages().isNotEmpty);
-
-    expect(resyncMessages().single, {
-      'action': 'resync',
-      'payload': {'matchId': 'm1', 'inLobby': false},
-    });
+    expect(controller.currentMatch!.matchId, 'm1');
+    expect(controller.currentMatch!.pendingPrompt?.kind, PromptKind.shield);
   });
 
-  test('após reconectar dentro de uma sala envia resync com o id da sala',
-      () async {
-    await setUpController();
-    server.sockets.first.add('{"event":"lobby_updated","payload":$_lobbyJson}');
-    await waitFor(() => controller.currentLobby != null);
+  test(
+    'após reconectar dentro de uma sala envia resync com o id da sala',
+    () async {
+      await setUpController();
+      server.sockets.first.add(
+        '{"event":"lobby_updated","payload":$_lobbyJson}',
+      );
+      await waitFor(() => controller.currentLobby != null);
 
-    await server.sockets.first.close();
-    await waitFor(() => resyncMessages().isNotEmpty);
+      await server.sockets.first.close();
+      await waitFor(() => resyncMessages().length >= 2);
 
-    expect(resyncMessages().single, {
-      'action': 'resync',
-      'payload': {'matchId': 'L1', 'inLobby': true},
-    });
-  });
+      expect(resyncMessages().last, {
+        'action': 'resync',
+        'payload': {'matchId': 'L1', 'inLobby': true},
+      });
+    },
+  );
 
-  test('conexão substituída por outra aba não reconecta e avisa o jogador',
-      () async {
+  test('conexão substituída por outra aba não reconecta e avisa o jogador', () async {
     await setUpController();
 
     await server.sockets.first.close(4000, 'replaced');
@@ -125,7 +162,8 @@ void main() {
     await waitFor(
       () => server.received.any((m) => m['action'] == 'leave_lobby'),
     );
-    expect(resyncMessages(), isEmpty);
+    // Só o resync da primeira conexão: ao sair da sala não há o que recuperar.
+    expect(resyncMessages(), hasLength(1));
   });
 
   test('removido da sala pelo servidor avisa o jogador', () async {
@@ -150,8 +188,9 @@ void main() {
     );
     expect(controller.currentMatch?.matchId, 'm1');
 
-    server.sockets.first
-        .add('{"event":"match_not_found","payload":{"matchId":"m1"}}');
+    server.sockets.first.add(
+      '{"event":"match_not_found","payload":{"matchId":"m1"}}',
+    );
     await waitFor(() => controller.currentMatch == null);
 
     expect(
@@ -160,8 +199,7 @@ void main() {
     );
   });
 
-  test('sala nova descarta a partida terminada e sair do resultado mantém a sala',
-      () async {
+  test('sala nova descarta a partida terminada e sair do resultado mantém a sala', () async {
     await setUpController();
     await controller.startSinglePlayer(
       secretMode: SecretMode.random,
@@ -182,13 +220,6 @@ void main() {
 
     controller.exitFinishedMatch();
     expect(controller.currentLobby?.matchId, 'L1');
-  });
-
-  test('não envia resync na primeira conexão sem partida/lobby', () async {
-    await setUpController();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-
-    expect(resyncMessages(), isEmpty);
   });
 
   test('comando sem conexão define mensagem de erro', () async {

@@ -55,9 +55,9 @@ class GameController extends ChangeNotifier {
     required LocalStorage storage,
     required ApiClient apiClient,
     required WsClient wsClient,
-  })  : _storage = storage,
-        _apiClient = apiClient,
-        _wsClient = wsClient;
+  }) : _storage = storage,
+       _apiClient = apiClient,
+       _wsClient = wsClient;
 
   String get playerId => _playerId;
   String get serverHost => _storage.serverHost;
@@ -288,10 +288,7 @@ class GameController extends ChangeNotifier {
     );
   }
 
-  void submitGuess({
-    required String targetPlayerId,
-    int? guessValue,
-  }) {
+  void submitGuess({required String targetPlayerId, int? guessValue}) {
     final match = _currentMatch;
     if (match == null) return;
     _clearMessages();
@@ -367,10 +364,13 @@ class GameController extends ChangeNotifier {
       case 'connected':
         _isConnected = true;
         _connectionReplaced = false;
+        var leftLobby = false;
         if (_pendingLeaveLobby) {
-          _pendingLeaveLobby = !_wsClient.leaveLobby();
+          leftLobby = _wsClient.leaveLobby();
+          _pendingLeaveLobby = !leftLobby;
         }
-        _resyncIfNeeded();
+        // Acabou de sair da sala de propósito: nada a recuperar.
+        if (!leftLobby) _resyncIfNeeded();
       case 'disconnected':
         _isConnected = false;
       case 'replaced':
@@ -436,7 +436,8 @@ class GameController extends ChangeNotifier {
     final match = _currentMatch;
     final inMatch = match != null && match.status != MatchStatus.finished;
     final lobby = _currentLobby;
-    if (!inMatch && lobby == null) return;
+    // Sem nada em memória (ex.: página recarregada) o resync vai sem matchId e
+    // o servidor devolve a partida ativa do jogador, se houver.
     // Na sala, envia o id dela: se o host iniciou a partida enquanto estávamos
     // fora, a partida tem esse mesmo id e o servidor a devolve.
     _wsClient.resync(

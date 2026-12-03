@@ -13,6 +13,9 @@ class CardPromptPanel extends StatefulWidget {
   final PendingPrompt prompt;
   final String Function(String playerId) nickOf;
   final int maxRange;
+
+  /// Número secreto atual do jogador: o novo precisa ser diferente.
+  final int? currentNumber;
   final ValueChanged<bool> onShield;
   final ValueChanged<bool> onFireball;
   final ValueChanged<int> onNewSecret;
@@ -22,6 +25,7 @@ class CardPromptPanel extends StatefulWidget {
     required this.prompt,
     required this.nickOf,
     required this.maxRange,
+    this.currentNumber,
     required this.onShield,
     required this.onFireball,
     required this.onNewSecret,
@@ -86,6 +90,10 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
       setState(() => _error = 'Digite um número entre 1 e ${widget.maxRange}.');
       return;
     }
+    if (value == widget.currentNumber) {
+      setState(() => _error = 'Escolha um número diferente do atual.');
+      return;
+    }
     setState(() => _error = null);
     widget.onNewSecret(value);
   }
@@ -108,7 +116,7 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
           _secondary('Não usar', () => widget.onShield(false)),
         ];
       case PromptKind.fireball:
-        text = '❄️ Você está congelado. Usar ☄️ Bola de fogo?';
+        text = '❄️ Gelo na sua vez! Usar ☄️ Bola de fogo?';
         actions = [
           _action('USAR BOLA DE FOGO', () => widget.onFireball(true)),
           const SizedBox(height: 8),

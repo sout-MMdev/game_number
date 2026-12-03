@@ -192,17 +192,31 @@ enum CardType {
   final String emoji;
   const CardType(this.labelPt, this.emoji);
 
+  /// O que a carta faz, em linguagem simples (confirmação e dicas).
+  String get descriptionPt => switch (this) {
+    freeze => 'O alvo perde a próxima vez dele.',
+    fireball =>
+      'Quando você estiver no gelo, quebra o gelo e você joga normalmente.',
+    swapNumber => 'Você escolhe um número novo para você.',
+    revealRange =>
+      'Mostra só para você uma faixa de 11 números com o número do alvo.',
+    lightning =>
+      'Na próxima vez do alvo, o número do chute dele será sorteado.',
+    change => 'Você e o alvo recebem números novos sorteados.',
+    shield => 'Se alguém chutar a até 6 do seu número, você dá só mais 1 chance e depois troca de número.',
+  };
+
   /// Cartas que o jogador ativa por conta própria na sua vez.
   bool get isActive => switch (this) {
-        freeze || swapNumber || revealRange || lightning || change => true,
-        fireball || shield => false,
-      };
+    freeze || swapNumber || revealRange || lightning || change => true,
+    fireball || shield => false,
+  };
 
   /// Cartas que exigem escolher um oponente como alvo.
   bool get needsTarget => switch (this) {
-        freeze || revealRange || lightning || change => true,
-        swapNumber || fireball || shield => false,
-      };
+    freeze || revealRange || lightning || change => true,
+    swapNumber || fireball || shield => false,
+  };
 
   /// Chave desconhecida vira null (cartas novas do servidor não quebram o app).
   static CardType? fromKey(String? key) {
@@ -283,9 +297,9 @@ enum PromptKind {
   waiting;
 
   static PromptKind fromKey(String? key) => PromptKind.values.firstWhere(
-        (k) => k.name == key,
-        orElse: () => PromptKind.waiting,
-      );
+    (k) => k.name == key,
+    orElse: () => PromptKind.waiting,
+  );
 }
 
 class PendingPrompt {
@@ -321,15 +335,15 @@ class ShieldDuel {
   const ShieldDuel({required this.attackerId, required this.targetId});
 
   factory ShieldDuel.fromJson(Map<String, dynamic> json) => ShieldDuel(
-        attackerId: json['attackerId'] as String,
-        targetId: json['targetId'] as String,
-      );
+    attackerId: json['attackerId'] as String,
+    targetId: json['targetId'] as String,
+  );
 }
 
 List<CardType> _parseCards(Object? raw) => [
-      for (final key in (raw as List<dynamic>? ?? const []))
-        ?CardType.fromKey(key as String?),
-    ];
+  for (final key in (raw as List<dynamic>? ?? const []))
+    ?CardType.fromKey(key as String?),
+];
 
 class MatchPlayer {
   final String playerId;
@@ -410,7 +424,8 @@ class GuessRecord {
       targetNick: json['targetNick'] as String,
       guessValue: (json['guessValue'] as num).toInt(),
       hint: GuessHint.fromKey(json['hint'] as String),
-      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
     );
   }
@@ -461,19 +476,23 @@ class MatchState {
   bool isHistoryEntryStale(int index) {
     if (index < 0 || index >= history.length) return false;
     final targetId = history[index].targetPlayerId;
-    return events.any((e) =>
-        e.kind == MatchEventKind.numberChanged &&
-        e.numberOwnerId == targetId &&
-        e.afterGuess > index);
+    return events.any(
+      (e) =>
+          e.kind == MatchEventKind.numberChanged &&
+          e.numberOwnerId == targetId &&
+          e.afterGuess > index,
+    );
   }
 
   /// A faixa revelada [range] é antiga se o número do alvo mudou depois dela.
   bool isRangeStale(MatchEvent range) {
     if (range.kind != MatchEventKind.rangeRevealed) return false;
-    return events.any((e) =>
-        e.kind == MatchEventKind.numberChanged &&
-        e.numberOwnerId == range.targetId &&
-        e.seq > range.seq);
+    return events.any(
+      (e) =>
+          e.kind == MatchEventKind.numberChanged &&
+          e.numberOwnerId == range.targetId &&
+          e.seq > range.seq,
+    );
   }
 
   factory MatchState.fromJson(Map<String, dynamic> json) {
@@ -502,7 +521,8 @@ class MatchState {
       pendingPrompt: json['pendingPrompt'] == null
           ? null
           : PendingPrompt.fromJson(
-              json['pendingPrompt'] as Map<String, dynamic>),
+              json['pendingPrompt'] as Map<String, dynamic>,
+            ),
       shieldDuel: json['shieldDuel'] == null
           ? null
           : ShieldDuel.fromJson(json['shieldDuel'] as Map<String, dynamic>),

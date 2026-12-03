@@ -8,19 +8,22 @@ import '../../../models/game_models.dart';
 /// Bandeja com os 3 espaços de carta do jogador.
 ///
 /// Cartas reativas (Escudo, Bola de fogo) aparecem sem toque; as ativas só
-/// são tocáveis quando [canUseActive] é verdadeiro.
+/// são tocáveis quando [canUseActive] é verdadeiro. Tocar numa reativa só
+/// pede a descrição ([onInfo]); ela nunca é usada por toque.
 class CardTray extends StatelessWidget {
   static const int slots = 3;
 
   final List<CardType> cards;
   final bool canUseActive;
   final ValueChanged<CardType> onUse;
+  final ValueChanged<CardType>? onInfo;
 
   const CardTray({
     super.key,
     required this.cards,
     required this.canUseActive,
     required this.onUse,
+    this.onInfo,
   });
 
   @override
@@ -34,7 +37,9 @@ class CardTray extends StatelessWidget {
                 ? _CardSlot(
                     card: cards[i],
                     enabled: cards[i].isActive && canUseActive,
-                    onTap: () => onUse(cards[i]),
+                    onTap: cards[i].isActive
+                        ? () => onUse(cards[i])
+                        : (onInfo == null ? null : () => onInfo!(cards[i])),
                   )
                 : const _EmptySlot(),
           ),
@@ -47,7 +52,7 @@ class CardTray extends StatelessWidget {
 class _CardSlot extends StatelessWidget {
   final CardType card;
   final bool enabled;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _CardSlot({
     required this.card,
@@ -69,7 +74,7 @@ class _CardSlot extends StatelessWidget {
         child: InkWell(
           key: const ValueKey('card-slot'),
           borderRadius: BorderRadius.circular(12),
-          onTap: enabled ? onTap : null,
+          onTap: card.isActive && !enabled ? null : onTap,
           child: Container(
             height: 54,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),

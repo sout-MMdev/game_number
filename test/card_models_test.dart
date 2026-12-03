@@ -5,74 +5,75 @@ Map<String, dynamic> _matchJson({
   List<Map<String, dynamic>> players = const [],
   List<Map<String, dynamic>> events = const [],
   Map<String, dynamic>? extra,
-}) =>
-    {
-      'matchId': 'm1',
-      'hostId': 'p1',
-      'gameType': 'multiplayer',
-      'secretMode': 'random',
-      'maxRange': 100,
-      'status': 'inProgress',
-      'currentTurnPlayerId': 'p1',
-      'players': players,
-      'history': <Map<String, dynamic>>[],
-      'events': events,
-      ...?extra,
-    };
+}) => {
+  'matchId': 'm1',
+  'hostId': 'p1',
+  'gameType': 'multiplayer',
+  'secretMode': 'random',
+  'maxRange': 100,
+  'status': 'inProgress',
+  'currentTurnPlayerId': 'p1',
+  'players': players,
+  'history': <Map<String, dynamic>>[],
+  'events': events,
+  ...?extra,
+};
 
 Map<String, dynamic> _player(String id, [Map<String, dynamic>? extra]) => {
-      'playerId': id,
-      'nick': id,
-      'color': 'blue',
-      ...?extra,
-    };
+  'playerId': id,
+  'nick': id,
+  'color': 'blue',
+  ...?extra,
+};
 
 void main() {
   test('lê cartas, avisos e eventos do match_state', () {
-    final match = MatchState.fromJson(_matchJson(
-      players: [
-        _player('p1', {
-          'cards': ['shield', 'freeze', 'desconhecida'],
-          'cardCount': 3,
-          'isFrozen': true,
-          'hasLightning': true,
-        }),
-        _player('p2', {'cardCount': 2}),
-      ],
-      events: [
-        {
-          'seq': 1,
-          'afterGuess': 0,
-          'kind': 'cardUsed',
-          'actorId': 'p1',
-          'targetId': 'p2',
-          'card': 'freeze',
+    final match = MatchState.fromJson(
+      _matchJson(
+        players: [
+          _player('p1', {
+            'cards': ['shield', 'freeze', 'desconhecida'],
+            'cardCount': 3,
+            'isFrozen': true,
+            'hasLightning': true,
+          }),
+          _player('p2', {'cardCount': 2}),
+        ],
+        events: [
+          {
+            'seq': 1,
+            'afterGuess': 0,
+            'kind': 'cardUsed',
+            'actorId': 'p1',
+            'targetId': 'p2',
+            'card': 'freeze',
+          },
+          {
+            'seq': 2,
+            'afterGuess': 0,
+            'kind': 'rangeRevealed',
+            'actorId': 'p1',
+            'targetId': 'p2',
+            'card': 'revealRange',
+            'rangeMin': 10,
+            'rangeMax': 20,
+          },
+          {'seq': 3, 'afterGuess': 0, 'kind': 'evento_novo', 'actorId': 'p1'},
+        ],
+        extra: {
+          'cardsEnabled': true,
+          'cardUsedThisTurn': true,
+          'pendingPrompt': {
+            'id': 'pr1',
+            'kind': 'shield',
+            'playerId': 'p2',
+            'attackerId': 'p1',
+            'deadline': '2026-12-03T12:00:10.000Z',
+          },
+          'shieldDuel': {'attackerId': 'p1', 'targetId': 'p2'},
         },
-        {
-          'seq': 2,
-          'afterGuess': 0,
-          'kind': 'rangeRevealed',
-          'actorId': 'p1',
-          'targetId': 'p2',
-          'card': 'revealRange',
-          'rangeMin': 10,
-          'rangeMax': 20,
-        },
-        {'seq': 3, 'afterGuess': 0, 'kind': 'evento_novo', 'actorId': 'p1'},
-      ],
-      extra: {
-        'cardsEnabled': true,
-        'cardUsedThisTurn': true,
-        'pendingPrompt': {
-          'id': 'pr1',
-          'kind': 'shield',
-          'playerId': 'p2',
-          'attackerId': 'p1',
-          'deadline': '2026-12-03T12:00:10.000Z',
-        },
-        'shieldDuel': {'attackerId': 'p1', 'targetId': 'p2'},
-      },
-    ));
+      ),
+    );
 
     expect(match.cardsEnabled, isTrue);
     expect(match.cardUsedThisTurn, isTrue);
@@ -100,21 +101,27 @@ void main() {
   });
 
   test('aviso de outro jogador chega como waiting', () {
-    final match = MatchState.fromJson(_matchJson(extra: {
-      'pendingPrompt': {
-        'id': 'pr1',
-        'kind': 'waiting',
-        'playerId': 'p2',
-        'deadline': '2026-12-03T12:00:10.000Z',
-      },
-    }));
+    final match = MatchState.fromJson(
+      _matchJson(
+        extra: {
+          'pendingPrompt': {
+            'id': 'pr1',
+            'kind': 'waiting',
+            'playerId': 'p2',
+            'deadline': '2026-12-03T12:00:10.000Z',
+          },
+        },
+      ),
+    );
     expect(match.pendingPrompt!.kind, PromptKind.waiting);
   });
 
   test('JSON sem campos de cartas continua válido', () {
-    final match = MatchState.fromJson({
-      ..._matchJson(players: [_player('p1')]),
-    }..remove('events'));
+    final match = MatchState.fromJson(
+      {
+        ..._matchJson(players: [_player('p1')]),
+      }..remove('events'),
+    );
     expect(match.cardsEnabled, isFalse);
     expect(match.cardUsedThisTurn, isFalse);
     expect(match.events, isEmpty);
@@ -137,24 +144,20 @@ void main() {
 
   test('palpite antes de uma troca de número fica antigo', () {
     Map<String, dynamic> guess(int turn, String target) => {
-          'turnNumber': turn,
-          'fromPlayerId': 'p1',
-          'fromNick': 'p1',
-          'targetPlayerId': target,
-          'targetNick': target,
-          'guessValue': 50,
-          'hint': 'higher',
-          'createdAt': '2026-12-03T12:00:00.000Z',
-        };
-    final json = _matchJson(events: [
-      {
-        'seq': 1,
-        'afterGuess': 1,
-        'kind': 'numberChanged',
-        'actorId': 'p2',
-        'targetId': 'p2',
-      },
-    ]);
+      'turnNumber': turn,
+      'fromPlayerId': 'p1',
+      'fromNick': 'p1',
+      'targetPlayerId': target,
+      'targetNick': target,
+      'guessValue': 50,
+      'hint': 'higher',
+      'createdAt': '2026-12-03T12:00:00.000Z',
+    };
+    final json = _matchJson(
+      events: [
+        {'seq': 1, 'afterGuess': 1, 'kind': 'numberChanged', 'actorId': 'p2'},
+      ],
+    );
     json['history'] = [guess(1, 'p2'), guess(2, 'p2'), guess(3, 'p3')];
     final match = MatchState.fromJson(json);
 
