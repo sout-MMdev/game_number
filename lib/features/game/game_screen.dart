@@ -8,7 +8,9 @@ import '../../core/widgets/reconnecting_banner.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 import '../../models/game_models.dart';
 import 'cards/card_dialogs.dart';
+import 'cards/card_prompt_panel.dart';
 import 'cards/card_tray.dart';
+import 'cards/match_event_tile.dart';
 
 class GameScreen extends StatefulWidget {
   final GameController controller;
@@ -29,9 +31,19 @@ class _GameScreenState extends State<GameScreen> {
   final _guessController = TextEditingController();
   String? _selectedTargetId;
 
+  // Controle dos avisos de carta nova: só o que chega depois de já estarmos
+  // na tela vira SnackBar; ao entrar e após reconectar só anotamos.
+  String? _seenMatchId;
+  int _seenSeq = -1;
+  bool _wasConnected = false;
+  bool _baselineAfterResync = false;
+  MatchState? _matchAtReconnect;
+
   @override
   void initState() {
     super.initState();
+    _wasConnected = widget.controller.isConnected;
+    _recordSeenEvents(widget.controller.currentMatch);
     widget.controller.addListener(_onUpdate);
   }
 
@@ -50,7 +62,58 @@ class _GameScreenState extends State<GameScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       widget.controller.consumeMessages();
     }
+    _announceNewCards();
   }
+
+  void _recordSeenEvents(MatchState? match) {
+    if (match == null) return;
+    _seenMatchId = match.matchId;
+    _seenSeq = match.events.fold<int>(
+      -1,
+      (max, e) => e.seq > max ? e.seq : max,
+    );
+  }
+
+  void _announceNewCards() {
+    final controller = widget.controller;
+    final match = controller.currentMatch;
+    if (!controller.isConnected) {
+      _wasConnected = false;
+    } else if (!_wasConnected) {
+      _wasConnected = true;
+      _baselineAfterResync = true;
+      _matchAtReconnect = match;
+    }
+    if (match == null) return;
+
+    if (match.matchId != _seenMatchId) {
+      _recordSeenEvents(match);
+      return;
+    }
+    if (_baselineAfterResync && !identical(match, _matchAtReconnect)) {
+      // Estado novo depois de reconectar: pode trazer cartas já passadas.
+      _baselineAfterResync = false;
+      _matchAtReconnect = null;
+      _recordSeenEvents(match);
+      return;
+    }
+    final fresh = match.events.where(
+      (e) => e.kind == MatchEventKind.cardGained && e.seq > _seenSeq,
+    );
+    for (final e in fresh) {
+      final text = MatchEventTile.describe(e, _nickOf(match), '');
+      if (text != null) _showSnack(text);
+    }
+    _recordSeenEvents(match);
+  }
+
+  String Function(String) _nickOf(MatchState match) =>
+      (id) => match.players
+          .firstWhere(
+            (p) => p.playerId == id,
+            orElse: () => match.players.first,
+          )
+          .nick;
 
   void _submitSecret(MatchState match) {
     final value = int.tryParse(_secretController.text.trim());
@@ -303,19 +366,29 @@ class _GameScreenState extends State<GameScreen> {
         .where((p) => p.playerId != myId && !p.isEliminated)
         .toList();
 
-    if (aliveOpponents.length == 1) {
+    final duel = match.shieldDuel;
+    final duelTargetId =
+        duel != null &&
+            duel.attackerId == myId &&
+            aliveOpponents.any((p) => p.playerId == duel.targetId)
+        ? duel.targetId
+        : null;
+
+    if (duelTargetId != null) {
+      _selectedTargetId = duelTargetId;
+    } else if (aliveOpponents.length == 1) {
       _selectedTargetId = aliveOpponents.first.playerId;
     } else if (_selectedTargetId != null &&
         !aliveOpponents.any((p) => p.playerId == _selectedTargetId)) {
       _selectedTargetId = null;
     }
 
-    // Dicas privadas apenas do jogador atual para destacar na tela.
-    final myGuesses = match.history
-        .where((g) => g.fromPlayerId == myId)
-        .toList()
-        .reversed
-        .toList();
+    // Dica privada mais recente do jogador atual para destacar na tela.
+    final lastMineIndex = match.history.lastIndexWhere(
+      (g) => g.fromPlayerId == myId,
+    );
+    final nickOf = _nickOf(match);
+    final timeline = _buildTimeline(match, myId, nickOf);
 
     return Scaffold(
       appBar: AppBar(
@@ -484,7 +557,17 @@ class _GameScreenState extends State<GameScreen> {
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.danger),
                           )
-                        : (isMyTurn
+                        : (match.pendingPrompt != null
+                              ? CardPromptPanel(
+                                  prompt: match.pendingPrompt!,
+                                  nickOf: nickOf,
+                                  maxRange: match.maxRange,
+                                  onShield: widget.controller.respondShield,
+                                  onFireball: widget.controller.respondFireball,
+                                  onNewSecret:
+                                      widget.controller.chooseNewSecret,
+                                )
+                              : isMyTurn
                               ? Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
@@ -498,6 +581,12 @@ class _GameScreenState extends State<GameScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 10),
+                                    if (duelTargetId != null) ...[
+                                      _DuelNotice(
+                                        targetNick: nickOf(duelTargetId),
+                                      ),
+                                      const SizedBox(height: 10),
+                                    ],
                                     if (aliveOpponents.length > 1) ...[
                                       const Text(
                                         'Escolha o oponente:',
@@ -529,12 +618,16 @@ class _GameScreenState extends State<GameScreen> {
                                                     : AppColors.textPrimary,
                                               ),
                                             ),
-                                            onSelected: (_) {
-                                              setState(
-                                                () => _selectedTargetId =
-                                                    opp.playerId,
-                                              );
-                                            },
+                                            onSelected:
+                                                duelTargetId != null &&
+                                                    duelTargetId != opp.playerId
+                                                ? null
+                                                : (_) {
+                                                    setState(
+                                                      () => _selectedTargetId =
+                                                          opp.playerId,
+                                                    );
+                                                  },
                                           );
                                         }).toList(),
                                       ),
@@ -638,22 +731,22 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                 ),
 
-                if (myGuesses.isNotEmpty)
+                if (lastMineIndex >= 0)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: _PrivateHintBanner(lastGuess: myGuesses.first),
+                    child: _PrivateHintBanner(
+                      lastGuess: match.history[lastMineIndex],
+                      stale: match.isHistoryEntryStale(lastMineIndex),
+                    ),
                   ),
 
                 // Histórico da partida
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: match.history.length,
-                    itemBuilder: (context, index) {
-                      final rec =
-                          match.history[match.history.length - 1 - index];
-                      return _HistoryTile(record: rec, myId: myId);
-                    },
+                    itemCount: timeline.length,
+                    itemBuilder: (context, index) =>
+                        timeline[timeline.length - 1 - index],
                   ),
                 ),
               ],
@@ -662,6 +755,47 @@ class _GameScreenState extends State<GameScreen> {
         ),
       ),
     );
+  }
+
+  /// Palpites e eventos de carta do mais antigo ao mais novo: o evento com
+  /// `afterGuess = k` vem depois dos k primeiros palpites, por `seq`.
+  List<Widget> _buildTimeline(
+    MatchState match,
+    String myId,
+    String Function(String) nickOf,
+  ) {
+    final events = [...match.events]..sort((a, b) => a.seq.compareTo(b.seq));
+    final items = <Widget>[];
+    var next = 0;
+
+    void addEventsUpTo(int guessCount) {
+      while (next < events.length && events[next].afterGuess <= guessCount) {
+        final e = events[next++];
+        if (MatchEventTile.describe(e, nickOf, myId) == null) continue;
+        items.add(
+          MatchEventTile(
+            key: ValueKey('event-${e.seq}'),
+            event: e,
+            nickOf: nickOf,
+            myId: myId,
+            stale: match.isRangeStale(e),
+          ),
+        );
+      }
+    }
+
+    for (var i = 0; i < match.history.length; i++) {
+      addEventsUpTo(i);
+      items.add(
+        _HistoryTile(
+          record: match.history[i],
+          myId: myId,
+          stale: match.isHistoryEntryStale(i),
+        ),
+      );
+    }
+    addEventsUpTo(1 << 30);
+    return items;
   }
 
   Widget _buildFinishedPhase(MatchState match) {
@@ -860,10 +994,36 @@ class _LightningNotice extends StatelessWidget {
   }
 }
 
+class _DuelNotice extends StatelessWidget {
+  final String targetNick;
+
+  const _DuelNotice({required this.targetNick});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.accent),
+      ),
+      child: Text(
+        '🛡️ $targetNick ativou o Escudo! Você tem 1 chute extra.',
+        style: const TextStyle(
+          color: AppColors.accent,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 class _PrivateHintBanner extends StatelessWidget {
   final GuessRecord lastGuess;
+  final bool stale;
 
-  const _PrivateHintBanner({required this.lastGuess});
+  const _PrivateHintBanner({required this.lastGuess, this.stale = false});
 
   @override
   Widget build(BuildContext context) {
@@ -889,17 +1049,22 @@ class _PrivateHintBanner extends StatelessWidget {
 
     if (text.isEmpty) return const SizedBox.shrink();
 
+    final shown = stale ? AppColors.textSecondary : color;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: shown.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color),
+        border: Border.all(color: shown),
       ),
       child: Text(
-        text,
-        style: TextStyle(color: color, fontWeight: FontWeight.w700),
+        stale ? '$text (antiga)' : text,
+        style: TextStyle(
+          color: shown,
+          fontWeight: FontWeight.w700,
+          fontStyle: stale ? FontStyle.italic : null,
+        ),
       ),
     );
   }
@@ -908,8 +1073,13 @@ class _PrivateHintBanner extends StatelessWidget {
 class _HistoryTile extends StatelessWidget {
   final GuessRecord record;
   final String myId;
+  final bool stale;
 
-  const _HistoryTile({required this.record, required this.myId});
+  const _HistoryTile({
+    required this.record,
+    required this.myId,
+    this.stale = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -933,16 +1103,17 @@ class _HistoryTile extends StatelessWidget {
         badgeColor = AppColors.textSecondary;
     }
 
+    final shown = stale ? AppColors.textSecondary : badgeColor;
     return Card(
       color: AppColors.surface,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: badgeColor.withValues(alpha: 0.2),
+          backgroundColor: shown.withValues(alpha: 0.2),
           child: Text(
             '#${record.turnNumber}',
             style: TextStyle(
-              color: badgeColor,
+              color: shown,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -952,7 +1123,13 @@ class _HistoryTile extends StatelessWidget {
           '${isMine ? "Você" : record.fromNick} → ${record.targetNick}',
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(subtitle, style: TextStyle(color: badgeColor)),
+        subtitle: Text(
+          stale ? '$subtitle (antiga)' : subtitle,
+          style: TextStyle(
+            color: shown,
+            fontStyle: stale ? FontStyle.italic : null,
+          ),
+        ),
       ),
     );
   }

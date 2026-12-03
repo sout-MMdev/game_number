@@ -254,6 +254,10 @@ class MatchEvent {
     this.rangeMax,
   });
 
+  /// Dono do número trocado num `numberChanged`: o servidor manda o jogador
+  /// em `actorId` e não preenche `targetId`.
+  String get numberOwnerId => targetId ?? actorId;
+
   /// Retorna null para tipos de evento desconhecidos.
   static MatchEvent? tryParse(Map<String, dynamic> json) {
     final kind = MatchEventKind.fromKey(json['kind'] as String?);
@@ -459,8 +463,17 @@ class MatchState {
     final targetId = history[index].targetPlayerId;
     return events.any((e) =>
         e.kind == MatchEventKind.numberChanged &&
-        e.targetId == targetId &&
+        e.numberOwnerId == targetId &&
         e.afterGuess > index);
+  }
+
+  /// A faixa revelada [range] é antiga se o número do alvo mudou depois dela.
+  bool isRangeStale(MatchEvent range) {
+    if (range.kind != MatchEventKind.rangeRevealed) return false;
+    return events.any((e) =>
+        e.kind == MatchEventKind.numberChanged &&
+        e.numberOwnerId == range.targetId &&
+        e.seq > range.seq);
   }
 
   factory MatchState.fromJson(Map<String, dynamic> json) {

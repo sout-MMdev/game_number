@@ -5,7 +5,9 @@ import 'package:game_number/core/network/ws_client.dart';
 import 'package:game_number/core/state/game_controller.dart';
 import 'package:game_number/core/storage/local_storage.dart';
 import 'package:game_number/core/widgets/safe_rive_asset.dart';
+import 'package:game_number/features/game/cards/card_prompt_panel.dart';
 import 'package:game_number/features/game/cards/card_tray.dart';
+import 'package:game_number/features/game/cards/match_event_tile.dart';
 import 'package:game_number/features/game/game_screen.dart';
 import 'package:game_number/models/game_models.dart';
 import 'package:http/http.dart' as http;
@@ -76,6 +78,241 @@ void main() {
     expect(used, isEmpty);
   });
 
+  group('CardPromptPanel', () {
+    Widget panel(
+      PendingPrompt prompt, {
+      ValueChanged<bool>? onShield,
+      ValueChanged<bool>? onFireball,
+      ValueChanged<int>? onNewSecret,
+    }) => MaterialApp(
+      home: Scaffold(
+        body: CardPromptPanel(
+          prompt: prompt,
+          nickOf: (id) => {'p1': 'Maxuel', 'p2': 'Bia'}[id] ?? id,
+          maxRange: 100,
+          onShield: onShield ?? (_) {},
+          onFireball: onFireball ?? (_) {},
+          onNewSecret: onNewSecret ?? (_) {},
+        ),
+      ),
+    );
+
+    PendingPrompt pr(PromptKind kind, {String id = 'a', int seconds = 10}) =>
+        PendingPrompt(
+          id: id,
+          kind: kind,
+          playerId: 'p1',
+          attackerId: 'p2',
+          deadline: DateTime.now().add(
+            Duration(milliseconds: seconds * 1000 - 500),
+          ),
+        );
+
+    testWidgets('aviso do Escudo mostra a contagem e responde', (tester) async {
+      final answers = <bool>[];
+      await tester.pumpWidget(
+        panel(pr(PromptKind.shield), onShield: answers.add),
+      );
+
+      expect(
+        find.text('🛡️ Bia chegou perto do seu número! Usar o Escudo?'),
+        findsOneWidget,
+      );
+      expect(find.text('10 s'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('6 s'), findsOneWidget);
+
+      await tester.tap(find.text('USAR ESCUDO'));
+      await tester.tap(find.text('Não usar'));
+      expect(answers, [true, false]);
+
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('0 s'), findsOneWidget);
+    });
+
+    testWidgets('Bola de fogo responde usar ou passar', (tester) async {
+      final answers = <bool>[];
+      await tester.pumpWidget(
+        panel(pr(PromptKind.fireball), onFireball: answers.add),
+      );
+      expect(
+        find.text('❄️ Você está congelado. Usar ☄️ Bola de fogo?'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('USAR BOLA DE FOGO'));
+      await tester.tap(find.text('Passar a vez'));
+      expect(answers, [true, false]);
+    });
+
+    testWidgets('aviso de número novo envia o número digitado', (tester) async {
+      final sent = <int>[];
+      await tester.pumpWidget(
+        panel(pr(PromptKind.newSecret, seconds: 20), onNewSecret: sent.add),
+      );
+
+      expect(
+        find.text('🛡️ O Escudo funcionou! Escolha seu número novo (1 a 100).'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Se não escolher, um número será sorteado.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), '101');
+      await tester.tap(find.text('CONFIRMAR'));
+      await tester.pump();
+      expect(find.text('Digite um número entre 1 e 100.'), findsOneWidget);
+      expect(sent, isEmpty);
+
+      await tester.enterText(find.byType(TextField), '57');
+      await tester.tap(find.text('CONFIRMAR'));
+      await tester.pump();
+      expect(sent, [57]);
+    });
+
+    testWidgets('quem espera vê Aguardando {nick}', (tester) async {
+      await tester.pumpWidget(
+        panel(
+          PendingPrompt(
+            id: 'w',
+            kind: PromptKind.waiting,
+            playerId: 'p2',
+            deadline: DateTime.now().add(const Duration(milliseconds: 9500)),
+          ),
+        ),
+      );
+      expect(find.text('Aguardando Bia…'), findsOneWidget);
+      expect(find.text('10 s'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('novo id de aviso reinicia a contagem', (tester) async {
+      await tester.pumpWidget(panel(pr(PromptKind.shield, id: 'a')));
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('4 s'), findsOneWidget);
+
+      await tester.pumpWidget(
+        panel(pr(PromptKind.shield, id: 'b', seconds: 20)),
+      );
+      expect(find.text('20 s'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('19 s'), findsOneWidget);
+    });
+  });
+
+  group('MatchEventTile', () {
+    Widget tile(MatchEvent e) => MaterialApp(
+      home: Scaffold(
+        body: MatchEventTile(
+          event: e,
+          nickOf: (id) => {'p1': 'Maxuel', 'p2': 'Bia'}[id] ?? id,
+          myId: 'p1',
+        ),
+      ),
+    );
+
+    testWidgets('evento de Congelar usa os nicks', (tester) async {
+      await tester.pumpWidget(
+        tile(
+          const MatchEvent(
+            seq: 0,
+            afterGuess: 0,
+            kind: MatchEventKind.cardUsed,
+            actorId: 'p2',
+            targetId: 'p1',
+            card: CardType.freeze,
+          ),
+        ),
+      );
+      expect(find.text('Bia usou ❄️ Congelar em você'), findsOneWidget);
+
+      await tester.pumpWidget(
+        tile(
+          const MatchEvent(
+            seq: 0,
+            afterGuess: 0,
+            kind: MatchEventKind.cardUsed,
+            actorId: 'p1',
+            targetId: 'p2',
+            card: CardType.freeze,
+          ),
+        ),
+      );
+      expect(find.text('Você usou ❄️ Congelar em Bia'), findsOneWidget);
+    });
+
+    testWidgets('cópias dos demais eventos', (tester) async {
+      Future<void> check(MatchEvent e, String text) async {
+        await tester.pumpWidget(tile(e));
+        expect(find.text(text), findsOneWidget);
+      }
+
+      await check(
+        const MatchEvent(
+          seq: 0,
+          afterGuess: 0,
+          kind: MatchEventKind.cardUsed,
+          actorId: 'p2',
+          targetId: 'p3',
+          card: CardType.change,
+        ),
+        'Bia usou 🔄 Change em p3 — os dois têm números novos',
+      );
+      await check(
+        const MatchEvent(
+          seq: 0,
+          afterGuess: 0,
+          kind: MatchEventKind.numberChanged,
+          actorId: 'p2',
+          card: CardType.swapNumber,
+        ),
+        '🃏 Bia trocou de número',
+      );
+      await check(
+        const MatchEvent(
+          seq: 0,
+          afterGuess: 0,
+          kind: MatchEventKind.shieldActivated,
+          actorId: 'p2',
+          targetId: 'p1',
+        ),
+        '🛡️ Bia ativou o Escudo contra você',
+      );
+      await check(
+        const MatchEvent(
+          seq: 0,
+          afterGuess: 0,
+          kind: MatchEventKind.fireballUsed,
+          actorId: 'p2',
+        ),
+        '☄️ Bia usou Bola de fogo e quebrou o gelo',
+      );
+      await check(
+        const MatchEvent(
+          seq: 0,
+          afterGuess: 0,
+          kind: MatchEventKind.cardGained,
+          actorId: 'p1',
+          card: CardType.shield,
+        ),
+        'Você ganhou 🛡️ Escudo!',
+      );
+      await tester.pumpWidget(
+        tile(
+          const MatchEvent(
+            seq: 0,
+            afterGuess: 0,
+            kind: MatchEventKind.numberChanged,
+            actorId: 'p2',
+            card: CardType.change,
+          ),
+        ),
+      );
+      expect(find.byType(ListTile), findsNothing);
+    });
+  });
+
   group('na tela de jogo', () {
     MatchState match({
       bool cardsEnabled = true,
@@ -83,6 +320,10 @@ void main() {
       List<CardType> myCards = const [],
       bool twoOpponents = false,
       List<(String, String, bool)>? opponents,
+      List<GuessRecord> history = const [],
+      List<MatchEvent> events = const [],
+      PendingPrompt? prompt,
+      ShieldDuel? duel,
     }) => MatchState(
       matchId: 'm1',
       hostId: 'p1',
@@ -92,6 +333,10 @@ void main() {
       status: MatchStatus.inProgress,
       currentTurnPlayerId: 'p1',
       cardsEnabled: cardsEnabled,
+      history: history,
+      events: events,
+      pendingPrompt: prompt,
+      shieldDuel: duel,
       players: [
         MatchPlayer(
           playerId: 'p1',
@@ -121,6 +366,10 @@ void main() {
       WidgetTester tester,
       MatchState state,
     ) async {
+      // Tela alta para a lista do histórico montar todos os itens.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
       final controller = _GameTestController(await LocalStorage.init());
       await controller.initialize();
@@ -300,6 +549,264 @@ void main() {
       expect(controller.cardUses, [(CardType.swapNumber, null, 57)]);
       controller.dispose();
     });
+
+    GuessRecord guess(
+      int turn,
+      String from,
+      String fromNick,
+      String target,
+      String targetNick,
+      int value,
+      GuessHint hint,
+    ) => GuessRecord(
+      turnNumber: turn,
+      fromPlayerId: from,
+      fromNick: fromNick,
+      targetPlayerId: target,
+      targetNick: targetNick,
+      guessValue: value,
+      hint: hint,
+      createdAt: DateTime(2026, 12, 3),
+    );
+
+    PendingPrompt prompt(
+      PromptKind kind,
+      String playerId, {
+      String? attacker,
+    }) => PendingPrompt(
+      id: 'pr1',
+      kind: kind,
+      playerId: playerId,
+      attackerId: attacker,
+      deadline: DateTime.now().add(const Duration(milliseconds: 9500)),
+    );
+
+    testWidgets('quem espera vê Aguardando {nick} com contagem', (
+      tester,
+    ) async {
+      final controller = await pump(
+        tester,
+        match(prompt: prompt(PromptKind.waiting, 'p2')),
+      );
+
+      expect(find.text('Aguardando Bia…'), findsOneWidget);
+      expect(find.text('10 s'), findsOneWidget);
+      expect(find.text('CHUTAR'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('7 s'), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('dono do aviso do Escudo vê o aviso no lugar do chute', (
+      tester,
+    ) async {
+      final controller = await pump(
+        tester,
+        match(prompt: prompt(PromptKind.shield, 'p1', attacker: 'p2')),
+      );
+
+      expect(
+        find.text('🛡️ Bia chegou perto do seu número! Usar o Escudo?'),
+        findsOneWidget,
+      );
+      expect(find.text('CHUTAR'), findsNothing);
+      controller.dispose();
+    });
+
+    testWidgets('duelo: faixa e alvo travado para o atacante', (tester) async {
+      final controller = await pump(
+        tester,
+        match(
+          twoOpponents: true,
+          duel: const ShieldDuel(attackerId: 'p1', targetId: 'p3'),
+        ),
+      );
+
+      expect(
+        find.text('🛡️ Caio ativou o Escudo! Você tem 1 chute extra.'),
+        findsOneWidget,
+      );
+      final bia = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Bia'),
+      );
+      final caio = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Caio'),
+      );
+      expect(bia.onSelected, isNull);
+      expect(caio.selected, isTrue);
+
+      await tester.enterText(find.byType(TextField), '50');
+      await tester.tap(find.text('CHUTAR'));
+      await tester.pump();
+      expect(controller.guesses, [('p3', 50)]);
+      controller.dispose();
+    });
+
+    testWidgets('linha do tempo intercala eventos e palpites, novos primeiro', (
+      tester,
+    ) async {
+      final controller = await pump(
+        tester,
+        match(
+          history: [
+            guess(1, 'p1', 'Maxuel', 'p2', 'Bia', 10, GuessHint.higher),
+            guess(2, 'p2', 'Bia', 'p1', 'Maxuel', 20, GuessHint.lower),
+          ],
+          events: const [
+            MatchEvent(
+              seq: 0,
+              afterGuess: 1,
+              kind: MatchEventKind.cardUsed,
+              actorId: 'p2',
+              targetId: 'p1',
+              card: CardType.freeze,
+            ),
+            MatchEvent(
+              seq: 1,
+              afterGuess: 2,
+              kind: MatchEventKind.frozenSkipped,
+              actorId: 'p1',
+            ),
+          ],
+        ),
+      );
+
+      final order = [
+        find.text('❄️ Você estava congelado e perdeu a vez'),
+        find.text('Bia → Maxuel'),
+        find.text('Bia usou ❄️ Congelar em você'),
+        find.text('Você → Bia'),
+      ];
+      for (final f in order) {
+        expect(f, findsOneWidget);
+      }
+      final ys = [for (final f in order) tester.getTopLeft(f).dy];
+      expect(ys, orderedEquals([...ys]..sort()));
+      controller.dispose();
+    });
+
+    testWidgets('palpite antigo aparece como (antiga) na tela', (tester) async {
+      final controller = await pump(
+        tester,
+        match(
+          history: [
+            guess(1, 'p2', 'Bia', 'p3', 'Caio', 10, GuessHint.higher),
+            guess(2, 'p2', 'Bia', 'p3', 'Caio', 30, GuessHint.higher),
+          ],
+          twoOpponents: true,
+          events: const [
+            MatchEvent(
+              seq: 0,
+              afterGuess: 1,
+              kind: MatchEventKind.numberChanged,
+              actorId: 'p3',
+              card: CardType.swapNumber,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.textContaining('(antiga)'), findsOneWidget);
+      expect(find.textContaining('MAIOR que 10'), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('minha dica privada antiga aparece como (antiga)', (
+      tester,
+    ) async {
+      final controller = await pump(
+        tester,
+        match(
+          history: [
+            guess(1, 'p1', 'Maxuel', 'p2', 'Bia', 10, GuessHint.higher),
+          ],
+          events: const [
+            MatchEvent(
+              seq: 0,
+              afterGuess: 1,
+              kind: MatchEventKind.numberChanged,
+              actorId: 'p2',
+              card: CardType.shield,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.textContaining('Dica privada'), findsOneWidget);
+      expect(find.textContaining('(antiga)'), findsNWidgets(2));
+      controller.dispose();
+    });
+
+    testWidgets('faixa revelada fica (antiga) após troca de número', (
+      tester,
+    ) async {
+      final controller = await pump(
+        tester,
+        match(
+          events: const [
+            MatchEvent(
+              seq: 0,
+              afterGuess: 0,
+              kind: MatchEventKind.rangeRevealed,
+              actorId: 'p1',
+              targetId: 'p2',
+              card: CardType.revealRange,
+              rangeMin: 10,
+              rangeMax: 20,
+            ),
+            MatchEvent(
+              seq: 1,
+              afterGuess: 0,
+              kind: MatchEventKind.numberChanged,
+              actorId: 'p2',
+              card: CardType.change,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.textContaining('entre 10 e 20'), findsOneWidget);
+      expect(find.textContaining('(antiga)'), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('novo cardGained mostra SnackBar; antigos não', (tester) async {
+      const old = MatchEvent(
+        seq: 0,
+        afterGuess: 0,
+        kind: MatchEventKind.cardGained,
+        actorId: 'p1',
+        card: CardType.freeze,
+      );
+      final controller = await pump(tester, match(events: const [old]));
+      expect(find.byType(SnackBar), findsNothing);
+
+      controller.setMatch(
+        match(
+          events: const [
+            old,
+            MatchEvent(
+              seq: 1,
+              afterGuess: 0,
+              kind: MatchEventKind.cardGained,
+              actorId: 'p1',
+              card: CardType.lightning,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('Você ganhou ⚡ Raio!'),
+        ),
+        findsOneWidget,
+      );
+      controller.dispose();
+    });
   });
 }
 
@@ -320,6 +827,11 @@ class _GameTestController extends GameController {
 
   @override
   MatchState? get currentMatch => match;
+
+  void setMatch(MatchState state) {
+    match = state;
+    notifyListeners();
+  }
 
   @override
   void submitGuess({required String targetPlayerId, int? guessValue}) {
