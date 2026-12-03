@@ -7,6 +7,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/reconnecting_banner.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 import '../../models/game_models.dart';
+import 'cards/card_dialogs.dart';
+import 'cards/card_tray.dart';
 
 class GameScreen extends StatefulWidget {
   final GameController controller;
@@ -64,7 +66,64 @@ class _GameScreenState extends State<GameScreen> {
     _secretController.clear();
   }
 
-  void _submitGuess(MatchState match, List<MatchPlayer> aliveOpponents) {
+  void _showSnack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _onUseCard(
+    MatchState match,
+    MatchPlayer me,
+    List<MatchPlayer> aliveOpponents,
+    CardType card,
+  ) async {
+    if (card == CardType.swapNumber) {
+      final value = await showSwapNumberDialog(
+        context,
+        maxRange: match.maxRange,
+        current: me.secretNumber,
+      );
+      if (value != null && mounted) {
+        widget.controller.useCard(card, newSecret: value);
+      }
+      return;
+    }
+    if (!card.needsTarget) {
+      widget.controller.useCard(card);
+      return;
+    }
+
+    // Congelar não vale em quem já está congelado.
+    final targets = card == CardType.freeze
+        ? aliveOpponents.where((p) => !p.isFrozen).toList()
+        : aliveOpponents;
+    if (targets.isEmpty) {
+      _showSnack(
+        card == CardType.freeze
+            ? 'Todos os adversários já estão congelados.'
+            : 'Não há adversário disponível para essa carta.',
+      );
+      return;
+    }
+    final String? targetId;
+    if (targets.length == 1) {
+      targetId = targets.first.playerId;
+    } else {
+      targetId = await showCardTargetDialog(
+        context,
+        card: card,
+        targets: targets,
+      );
+    }
+    if (targetId != null && mounted) {
+      widget.controller.useCard(card, targetPlayerId: targetId);
+    }
+  }
+
+  void _submitGuess(
+    MatchState match,
+    List<MatchPlayer> aliveOpponents, {
+    bool lightning = false,
+  }) {
     if (aliveOpponents.isEmpty) return;
 
     final targetId = aliveOpponents.length == 1
@@ -77,6 +136,12 @@ class _GameScreenState extends State<GameScreen> {
           content: Text('Selecione qual jogador você quer tentar acertar.'),
         ),
       );
+      return;
+    }
+
+    // Com Raio o número é sorteado pelo servidor: não enviamos palpite.
+    if (lightning) {
+      widget.controller.submitGuess(targetPlayerId: targetId);
       return;
     }
 
@@ -294,7 +359,8 @@ class _GameScreenState extends State<GameScreen> {
               children: [
                 // Lista de jogadores vivos/eliminados
                 SizedBox(
-                  height: 86,
+                  // Com cartas há uma linha a mais (contagem e ícones).
+                  height: match.cardsEnabled ? 100 : 86,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
@@ -366,6 +432,16 @@ class _GameScreenState extends State<GameScreen> {
                                             : AppColors.success),
                                   ),
                                 ),
+                                if (match.cardsEnabled && !p.isEliminated)
+                                  Text(
+                                    '🂠 ${p.cards.isNotEmpty ? p.cards.length : p.cardCount}'
+                                    '${p.isFrozen ? ' ❄️' : ''}'
+                                    '${p.hasLightning ? ' ⚡' : ''}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
                               ],
                             ),
                           ],
@@ -374,6 +450,21 @@ class _GameScreenState extends State<GameScreen> {
                     },
                   ),
                 ),
+
+                // Bandeja de cartas (só com cartas especiais ligadas)
+                if (match.cardsEnabled && !me.isEliminated)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: CardTray(
+                      cards: me.cards,
+                      canUseActive: isMyTurn &&
+                          !match.cardUsedThisTurn &&
+                          match.pendingPrompt == null &&
+                          match.shieldDuel == null,
+                      onUse: (card) =>
+                          _onUseCard(match, me, aliveOpponents, card),
+                    ),
+                  ),
 
                 // Área da jogada atual
                 Padding(
@@ -455,6 +546,26 @@ class _GameScreenState extends State<GameScreen> {
                                     ),
                                     const SizedBox(height: 10),
                                   ],
+                                  if (match.cardsEnabled && me.hasLightning) ...[
+                                    _LightningNotice(),
+                                    const SizedBox(height: 10),
+                                    SizedBox(
+                                      height: 48,
+                                      child: FilledButton(
+                                        onPressed: () => _submitGuess(
+                                          match,
+                                          aliveOpponents,
+                                          lightning: true,
+                                        ),
+                                        child: const Text(
+                                          'CHUTAR ⚡',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ] else
                                   Row(
                                     children: [
                                       Expanded(
@@ -716,6 +827,24 @@ class _GameScreenState extends State<GameScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LightningNotice extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.gold),
+      ),
+      child: const Text(
+        '⚡ Você foi atingido pelo Raio: o número desta vez será sorteado.',
+        style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700),
       ),
     );
   }
