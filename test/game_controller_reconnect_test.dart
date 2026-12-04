@@ -3,11 +3,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_number/core/network/api_client.dart';
-import 'package:game_number/core/network/ws_client.dart';
-import 'package:game_number/core/state/game_controller.dart';
-import 'package:game_number/core/storage/local_storage.dart';
-import 'package:game_number/models/game_models.dart';
+import 'package:guess_the_number/core/network/api_client.dart';
+import 'package:guess_the_number/core/network/ws_client.dart';
+import 'package:guess_the_number/core/state/game_controller.dart';
+import 'package:guess_the_number/core/storage/local_storage.dart';
+import 'package:guess_the_number/models/game_models.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';

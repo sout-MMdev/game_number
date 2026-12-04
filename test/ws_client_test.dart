@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_number/core/network/ws_client.dart';
-import 'package:game_number/models/game_models.dart';
+import 'package:guess_the_number/core/network/ws_client.dart';
+import 'package:guess_the_number/models/game_models.dart';
 
 import 'support/fake_ws_server.dart';
 

@@ -1,4 +1,4 @@
-name: game_number
+name: guess_the_number
 description: "Guess the number: jogo multiplayer de descobrir o número secreto dos adversários."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.

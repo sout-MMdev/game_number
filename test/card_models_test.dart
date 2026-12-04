@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:game_number/models/game_models.dart';
+import 'package:guess_the_number/models/game_models.dart';
 
 Map<String, dynamic> _matchJson({
   List<Map<String, dynamic>> players = const [],

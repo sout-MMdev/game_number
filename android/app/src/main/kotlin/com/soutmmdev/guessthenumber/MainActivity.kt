@@ -1,4 +1,4 @@
-package com.example.game_number
+package com.soutmmdev.guessthenumber
 
 import io.flutter.embedding.android.FlutterActivity
 
