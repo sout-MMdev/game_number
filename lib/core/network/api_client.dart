@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../models/game_models.dart';
+import 'server_address.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -18,7 +19,7 @@ class UnauthorizedException extends ApiException {
 }
 
 class ApiClient {
-  String _host;
+  ServerAddress _address;
   final Future<String> Function() _tokenProvider;
   final http.Client _http;
 
@@ -26,14 +27,14 @@ class ApiClient {
     required String host,
     required Future<String> Function() idToken,
     http.Client? httpClient,
-  }) : _host = host,
+  }) : _address = ServerAddress.parse(host),
        _tokenProvider = idToken,
        _http = httpClient ?? http.Client();
 
-  void updateHost(String host) => _host = host;
+  void updateHost(String host) => _address = ServerAddress.parse(host);
 
   Uri _uri(String path, [Map<String, String>? query]) =>
-      Uri.http(_host, path, query);
+      _address.http(path, query);
 
   /// Cabeçalhos com o token de login (buscado a cada chamada: o Firebase o
   /// renova sozinho quando está perto de vencer).
@@ -81,7 +82,9 @@ class ApiClient {
       rethrow;
     } catch (_) {
       throw ApiException(
-        'Não foi possível conectar ao servidor em $_host. Verifique se o backend está rodando e se a porta 8080 está liberada no Wi-Fi.',
+        _address.secure
+            ? 'Não foi possível conectar ao servidor. Tente de novo.'
+            : 'Não foi possível conectar ao servidor em ${_address.host}:${_address.port}. Verifique se o backend está rodando e se a porta 8080 está liberada no Wi-Fi.',
       );
     }
   }

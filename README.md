@@ -159,3 +159,37 @@ Quem já jogava antes do login tem o perfil antigo (nick, cor, vitórias e XP) n
 
 * **Abra o jogo no mesmo endereço de antes** (mesmo host e porta). O `rn_player_id` fica guardado no navegador **daquele endereço**: em outro endereço, ou em outro navegador, o app não encontra o id e o perfil antigo não é recuperado.
 * **Se o nick aparecer como "em uso"** (`Esse nick já está em uso.`) na tela de criar o perfil, **não crie outro perfil** com outro nick: fale com o administrador do servidor. Ele consegue ligar o perfil antigo à sua conta pelo comando `migrate` do backend (ou `migrate --replace`, se um perfil novo já tiver sido criado). Ver o README do backend.
+
+---
+
+## 8. Publicar
+
+O app web é publicado em `https://guess-the-number.web.app` (site `guess-the-number` do Firebase Hosting) e fala com o servidor em `https://guess-the-number-server.onrender.com` por https/wss.
+
+### 8.1. Montar com o endereço fixo
+
+```bash
+flutter build web --release --dart-define=SERVER_URL=https://guess-the-number-server.onrender.com
+```
+
+Com `SERVER_URL`, o app usa sempre esse endereço (https/wss) e esconde o diálogo "Servidor Local (Wi-Fi)", o texto `Servidor: ...` e o indicador online/offline da tela inicial. Sem o `--dart-define`, nada muda: o app continua falando com o servidor local por `http`/`ws` (porta 8080 por padrão).
+
+### 8.2. Seção `hosting` do `firebase.json`
+
+O `firebase.json` é local (está no `.gitignore`). Acrescente nele esta seção, sem mexer no resto:
+
+```json
+"hosting": {
+  "site": "guess-the-number",
+  "public": "build/web",
+  "rewrites": [{ "source": "**", "destination": "/index.html" }],
+  "headers": [
+    {
+      "source": "**/*.@(js|json|html)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ]
+}
+```
+
+Depois: `firebase deploy --only hosting`.

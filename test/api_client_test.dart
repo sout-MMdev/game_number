@@ -18,6 +18,21 @@ ApiClient _client(MockClient mock) => ApiClient(
 );
 
 void main() {
+  test('publicado, ApiClient chama https no endereço configurado', () async {
+    final urls = <Uri>[];
+    final api = ApiClient(
+      host: 'https://guess-the-number-server.onrender.com',
+      idToken: () async => 'tok:u1',
+      httpClient: MockClient((request) async {
+        urls.add(request.url);
+        return http.Response('{"status":"ok"}', 200);
+      }),
+    );
+    expect(await api.checkHealth(), isTrue);
+    expect(urls.single.toString(),
+        'https://guess-the-number-server.onrender.com/health');
+  });
+
   test('chamadas levam o token no cabeçalho Authorization', () async {
     final requests = <http.Request>[];
     final api = _client(

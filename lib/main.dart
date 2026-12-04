@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/config/app_config.dart';
 import 'core/auth/emulator_firebase_options.dart';
 import 'core/auth/firebase_auth_service.dart';
 import 'core/network/api_client.dart';
@@ -24,8 +25,9 @@ Future<void> main() async {
   await authService.init();
 
   final storage = await LocalStorage.init();
+  final config = AppConfig.fromEnvironment();
   final apiClient = ApiClient(
-    host: storage.serverHost,
+    host: config.serverUrl ?? storage.serverHost,
     idToken: authService.idToken,
   );
   final wsClient = WsClient(idToken: authService.idToken);
@@ -34,6 +36,7 @@ Future<void> main() async {
     apiClient: apiClient,
     wsClient: wsClient,
     auth: authService,
+    config: config,
   );
   await controller.initialize();
 

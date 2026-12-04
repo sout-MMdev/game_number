@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../models/game_models.dart';
+import 'server_address.dart';
 
 class WsEvent {
   final String event;
@@ -82,14 +83,7 @@ class WsClient {
     }
     await disconnect();
     _host = host;
-    _uri = Uri(
-      scheme: 'ws',
-      host: host.contains(':') ? host.split(':').first : host,
-      port: host.contains(':')
-          ? int.tryParse(host.split(':').last) ?? 8080
-          : 8080,
-      path: '/ws',
-    );
+    _uri = ServerAddress.parse(host).ws;
     _shouldReconnect = true;
     _attempt = 0;
     await _open();

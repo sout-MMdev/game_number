@@ -28,7 +28,8 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
   @override
   void initState() {
     super.initState();
-    _checkServer();
+    // Publicado, quem confere o servidor é a tela de acordar (Tarefa 10).
+    if (!widget.controller.isPublished) _checkServer();
   }
 
   Future<void> _checkServer() async {
@@ -39,8 +40,9 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
   }
 
   Future<void> _openServerDialog() async {
-    final textController =
-        TextEditingController(text: widget.controller.serverHost);
+    final textController = TextEditingController(
+      text: widget.controller.serverHost,
+    );
     final saved = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -175,55 +177,55 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      InkWell(
-                        onTap: _openServerDialog,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.surfaceLight,
+                      if (!widget.controller.isPublished) ...[
+                        const SizedBox(height: 16),
+                        InkWell(
+                          onTap: _openServerDialog,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.circle,
-                                size: 10,
-                                color: _serverOnline == true
-                                    ? AppColors.success
-                                    : (_serverOnline == false
-                                        ? AppColors.danger
-                                        : AppColors.gold),
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Servidor: ${widget.controller.serverHost}',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.surfaceLight),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.circle,
+                                  size: 10,
+                                  color: _serverOnline == true
+                                      ? AppColors.success
+                                      : (_serverOnline == false
+                                            ? AppColors.danger
+                                            : AppColors.gold),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Servidor: ${widget.controller.serverHost}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              const Icon(
-                                Icons.settings_rounded,
-                                size: 16,
-                                color: AppColors.accent,
-                              ),
-                            ],
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.settings_rounded,
+                                  size: 16,
+                                  color: AppColors.accent,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:guess_the_number/core/config/app_config.dart';
 import 'package:guess_the_number/core/network/api_client.dart';
 import 'package:guess_the_number/core/network/ws_client.dart';
 import 'package:guess_the_number/core/state/game_controller.dart';
@@ -343,6 +344,65 @@ void main() {
     for (final color in PlayerColor.values) {
       expect(AppColors.fromPlayerColor(color), isA<Color>());
     }
+  });
+
+  Future<GameController> homeController({AppConfig config = const AppConfig()}) async {
+    SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
+    return GameController(
+      storage: await LocalStorage.init(),
+      apiClient: ApiClient(
+        host: config.serverUrl ?? '127.0.0.1:8080',
+        idToken: () async => 'tok:p1',
+        httpClient: MockClient((_) async => http.Response('{"status":"ok"}', 200)),
+      ),
+      wsClient: WsClient(idToken: () async => 'tok:p1'),
+      auth: FakeAuthService()..signedInAs('p1'),
+      config: config,
+    );
+  }
+
+  testWidgets('publicado, a tela inicial não mostra campo, texto nem indicador de servidor',
+      (tester) async {
+    final controller = await homeController(
+      config: const AppConfig(serverUrl: 'https://x.onrender.com'),
+    );
+    await controller.initialize();
+    expect(controller.isPublished, isTrue);
+
+    await tester.pumpWidget(GuessTheNumberApp(controller: controller));
+    await tester.pump();
+
+    expect(find.text('ENTRAR NO JOGO'), findsOneWidget);
+    expect(find.textContaining('Servidor'), findsNothing);
+    expect(find.byIcon(Icons.settings_rounded), findsNothing);
+    expect(find.byIcon(Icons.circle), findsNothing);
+    controller.dispose();
+  });
+
+  test('publicado, o endereço salvo é ignorado e a troca não tem efeito', () async {
+    final controller = await homeController(
+      config: const AppConfig(serverUrl: 'https://x.onrender.com'),
+    );
+    await controller.updateServerHost('192.168.1.15:8080');
+    expect(controller.serverHost, 'https://x.onrender.com');
+    controller.dispose();
+  });
+
+  testWidgets('sem SERVER_URL, a tela inicial continua mostrando o servidor local',
+      (tester) async {
+    final controller = await homeController();
+    await controller.initialize();
+    expect(controller.isPublished, isFalse);
+
+    await tester.pumpWidget(GuessTheNumberApp(controller: controller));
+    await tester.pump();
+
+    expect(find.textContaining('Servidor: '), findsOneWidget);
+    expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.settings_rounded));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Servidor Local (Wi-Fi)'), findsOneWidget);
+    controller.dispose();
   });
 
   testWidgets('Tela inicial: título numa linha e botão com a fonte do jogo',

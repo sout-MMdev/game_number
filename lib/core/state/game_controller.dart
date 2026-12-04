@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/game_models.dart';
 import '../auth/auth_service.dart';
+import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../network/ws_client.dart';
 import '../storage/local_storage.dart';
@@ -61,6 +62,7 @@ class GameController extends ChangeNotifier {
   final ApiClient _apiClient;
   final WsClient _wsClient;
   final AuthService _auth;
+  final AppConfig _config;
 
   StreamSubscription<WsEvent>? _wsSub;
 
@@ -93,7 +95,9 @@ class GameController extends ChangeNotifier {
     required ApiClient apiClient,
     required WsClient wsClient,
     required AuthService auth,
-  }) : _storage = storage,
+    AppConfig config = const AppConfig(),
+  }) : _config = config,
+       _storage = storage,
        _apiClient = apiClient,
        _wsClient = wsClient,
        _auth = auth;
@@ -108,7 +112,11 @@ class GameController extends ChangeNotifier {
 
   /// Uid da conta logada; `''` sem login.
   String get playerId => _auth.currentUser?.uid ?? '';
-  String get serverHost => _storage.serverHost;
+  /// Endereço em uso: o fixo da publicação, ou o salvo no aparelho (local).
+  String get serverHost => _config.serverUrl ?? _storage.serverHost;
+
+  /// App publicado (endereço fixo, https/wss): sem escolha de servidor.
+  bool get isPublished => _config.isPublished;
   String? get savedNick => _storage.lastNick;
   PlayerColor? get savedColor => _storage.lastColor;
   PlayerProfile? get profile => _profile;
@@ -130,7 +138,7 @@ class GameController extends ChangeNotifier {
       _profile!.levelProgress.level > _previousLevelBeforeMatch!;
 
   Future<void> initialize() async {
-    _apiClient.updateHost(_storage.serverHost);
+    _apiClient.updateHost(serverHost);
 
     _wsSub = _wsClient.events.listen(_handleWsEvent);
     await _auth.ready();
@@ -181,8 +189,9 @@ class GameController extends ChangeNotifier {
     return _sessionLoaded;
   }
 
-  String get _serverUnreachableMessage =>
-      'Não foi possível conectar ao servidor em ${_storage.serverHost}.';
+  String get _serverUnreachableMessage => isPublished
+      ? 'Não foi possível conectar ao servidor. Tente de novo.'
+      : 'Não foi possível conectar ao servidor em $serverHost.';
 
   /// Tenta de novo carregar a sessão que não carregou (ex.: o servidor estava
   /// fora do ar ao abrir o app). Devolve true se carregou.
@@ -325,8 +334,10 @@ class GameController extends ChangeNotifier {
   }
 
   Future<void> updateServerHost(String host) async {
+    // Publicado: o endereço é fixo; o salvo no aparelho é ignorado.
+    if (isPublished) return;
     await _storage.setServerHost(host);
-    _apiClient.updateHost(_storage.serverHost);
+    _apiClient.updateHost(serverHost);
     await _wsClient.disconnect();
     _isConnected = false;
     if (isSignedIn) await _loadSession();
@@ -591,7 +602,7 @@ class GameController extends ChangeNotifier {
 
   Future<void> _ensureWsConnected() async {
     if (_wsClient.isConnected) return;
-    await _wsClient.connect(host: _storage.serverHost);
+    await _wsClient.connect(host: serverHost);
   }
 
   void _handleWsEvent(WsEvent wsEvent) {
