@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_fonts.dart';
 import '../../../models/game_models.dart';
 
 /// Aviso com contagem regressiva: Escudo, Bola de fogo, número novo ou a
@@ -174,8 +175,8 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
               '$_secondsLeft s',
               key: const ValueKey('prompt-countdown'),
               style: const TextStyle(
+                fontFamily: AppFonts.display,
                 fontSize: 18,
-                fontWeight: FontWeight.w900,
                 color: AppColors.gold,
               ),
             ),
@@ -191,7 +192,7 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
     height: 48,
     child: FilledButton(
       onPressed: onPressed,
-      child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+      child: Text(label),
     ),
   );
 

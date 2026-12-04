@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/reconnecting_banner.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 import '../../models/game_models.dart';
@@ -320,10 +321,7 @@ class _GameScreenState extends State<GameScreen> {
                       height: 52,
                       child: FilledButton(
                         onPressed: () => _submitSecret(match),
-                        child: const Text(
-                          'CONFIRMAR NÚMERO SECRETO',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        child: const Text('CONFIRMAR NÚMERO SECRETO'),
                       ),
                     ),
                   ],
@@ -667,12 +665,7 @@ class _GameScreenState extends State<GameScreen> {
                                             aliveOpponents,
                                             lightning: true,
                                           ),
-                                          child: const Text(
-                                            'CHUTAR ⚡',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
+                                          child: const Text('CHUTAR ⚡'),
                                         ),
                                       ),
                                     ] else ...[
@@ -708,12 +701,7 @@ class _GameScreenState extends State<GameScreen> {
                                                 match,
                                                 aliveOpponents,
                                               ),
-                                              child: const Text(
-                                                'CHUTAR',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
+                                              child: const Text('CHUTAR'),
                                             ),
                                           ),
                                         ],
@@ -858,8 +846,8 @@ class _GameScreenState extends State<GameScreen> {
                           'VOCÊ SUBIU DE NÍVEL!',
                           textAlign: TextAlign.center,
                           style: TextStyle(
+                            fontFamily: AppFonts.display,
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
                             color: AppColors.gold,
                           ),
                         ),
@@ -874,8 +862,8 @@ class _GameScreenState extends State<GameScreen> {
                         iWon ? 'VITÓRIA!' : '${winner.nick} Venceu!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
+                          fontFamily: AppFonts.display,
                           fontSize: 30,
-                          fontWeight: FontWeight.w900,
                           color: iWon ? AppColors.gold : AppColors.textPrimary,
                         ),
                       ),
@@ -971,10 +959,7 @@ class _GameScreenState extends State<GameScreen> {
                           },
                           child: const Text(
                             'VOLTAR AO PAINEL',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
+                            style: TextStyle(fontSize: 15),
                           ),
                         ),
                       ),

@@ -269,10 +269,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               icon: const Icon(Icons.smart_toy_rounded),
                               label: const Text(
                                 'JOGAR CONTRA O BOT',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
+                                style: TextStyle(fontSize: 15),
                               ),
                             ),
                           ),
@@ -459,10 +456,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                   lobby.players.length >= 2
                                       ? 'INICIAR PARTIDA'
                                       : 'AGUARDANDO +1 JOGADOR',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
+                                  style: const TextStyle(fontSize: 15),
                                 ),
                               ),
                             )

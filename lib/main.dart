@@ -5,6 +5,7 @@ import 'core/network/ws_client.dart';
 import 'core/state/game_controller.dart';
 import 'core/storage/local_storage.dart';
 import 'core/theme/app_colors.dart';
+import 'core/theme/app_fonts.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/game/game_screen.dart';
 import 'features/home/home_splash_screen.dart';
@@ -42,15 +43,17 @@ class GuessTheNumberApp extends StatelessWidget {
     return MaterialApp(
       title: 'Guess the number',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: AppColors.background,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.accent,
-          brightness: Brightness.dark,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.background,
-          elevation: 0,
+      theme: AppFonts.applyTo(
+        ThemeData.dark().copyWith(
+          scaffoldBackgroundColor: AppColors.background,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.accent,
+            brightness: Brightness.dark,
+          ),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: AppColors.background,
+            elevation: 0,
+          ),
         ),
       ),
       navigatorObservers: [appRouteObserver],

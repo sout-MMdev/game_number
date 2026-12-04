@@ -5,6 +5,7 @@ import 'package:lottie/lottie.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 
 class HomeSplashScreen extends StatefulWidget {
@@ -137,14 +138,19 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'GUESS THE NUMBER',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                          color: AppColors.textPrimary,
+                      // Encolhe só o necessário para caber numa linha.
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'GUESS THE NUMBER',
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 32,
+                            letterSpacing: 1.5,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -165,10 +171,7 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                           icon: const Icon(Icons.play_arrow_rounded, size: 28),
                           label: const Text(
                             'ENTRAR NO JOGO',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: TextStyle(fontSize: 16),
                           ),
                         ),
                       ),

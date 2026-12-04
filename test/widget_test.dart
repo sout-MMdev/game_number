@@ -342,6 +342,50 @@ void main() {
     }
   });
 
+  testWidgets('Tela inicial: título numa linha e botão com a fonte do jogo',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
+    final storage = await LocalStorage.init();
+    final controller = GameController(
+      storage: storage,
+      apiClient: ApiClient(
+        host: '127.0.0.1:8080',
+        httpClient: MockClient((_) async => http.Response('{}', 404)),
+      ),
+      wsClient: WsClient(),
+    );
+    await controller.initialize();
+
+    await tester.pumpWidget(GuessTheNumberApp(controller: controller));
+    await tester.pump();
+
+    final title = find.text('GUESS THE NUMBER');
+    final titleWidget = tester.widget<Text>(title);
+    expect(titleWidget.maxLines, 1);
+    expect(titleWidget.style?.fontFamily, 'LilitaOne');
+    expect(
+      find.ancestor(of: title, matching: find.byType(FittedBox)),
+      findsOneWidget,
+    );
+
+    final buttonLabel = tester.widget<RichText>(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, 'ENTRAR NO JOGO'),
+        matching: find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText() == 'ENTRAR NO JOGO',
+        ),
+      ),
+    );
+    expect(buttonLabel.text.style?.fontFamily, 'LilitaOne');
+    expect(buttonLabel.text.style?.fontWeight, isNot(FontWeight.bold));
+    expect(tester.takeException(), isNull);
+    controller.dispose();
+  });
+
   testWidgets('Fluxo de telas principais compila e renderiza sem erros',
       (tester) async {
     SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
