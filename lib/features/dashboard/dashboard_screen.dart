@@ -13,6 +13,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onStartMultiplayer;
   final VoidCallback onOpenLobby;
   final VoidCallback onOpenGame;
+  final VoidCallback onSignOut;
 
   /// Observador de rotas do app: permite reabrir a sala/partida pendente
   /// quando o painel volta a ficar visível.
@@ -26,6 +27,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onStartMultiplayer,
     required this.onOpenLobby,
     required this.onOpenGame,
+    required this.onSignOut,
     this.routeObserver,
   });
 
@@ -66,7 +68,9 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
   void _onControllerUpdate() {
     if (!mounted) return;
 
-    final error = widget.controller.errorMessage;
+    // Sessão encerrada: a mensagem (ex.: "sessão expirou") é da tela de login.
+    final error =
+        widget.controller.isSignedIn ? widget.controller.errorMessage : null;
     if (error != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));
@@ -247,6 +251,13 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                   ],
                 ),
               ),
+              TextButton.icon(
+                key: const Key('dashboard-sign-out'),
+                onPressed: widget.onSignOut,
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('Sair'),
+              ),
+              const SizedBox(width: 4),
             ],
           ),
           body: SafeArea(

@@ -61,6 +61,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   void _onUpdate() {
     if (!mounted) return;
+    // Sessão encerrada: as mensagens são da tela de login.
+    if (!widget.controller.isSignedIn) return;
 
     final err = widget.controller.errorMessage;
     if (err != null) {
@@ -137,7 +139,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
         return PopScope(
           onPopInvokedWithResult: (didPop, _) {
-            if (didPop && isMultiplayer && widget.controller.currentMatch == null) {
+            if (didPop &&
+                isMultiplayer &&
+                widget.controller.isSignedIn &&
+                widget.controller.currentMatch == null) {
               widget.controller.leaveLobby();
             }
           },

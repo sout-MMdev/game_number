@@ -121,3 +121,41 @@ Os assets adicionados em `src/img/` utilizam **dotLottie (`.lottie`)** e **Rive 
 * **Loading / Aguardando Turno:** `src/img/spark-spinner.riv`
 * **Botões Animados:** `src/img/duo-button.riv`, `src/img/shine-button.riv`
 * **Efeitos / Personagem:** `src/img/follow-eyes.riv`, `src/img/orange-fog.riv`
+
+---
+
+## 7. Login com Firebase (e-mail/senha e Google)
+
+O jogo agora exige login. A tela inicial leva ao login quando não há sessão; o painel tem o botão **Sair**.
+
+### 7.1. Gerar `lib/firebase_options.dart`
+
+O arquivo `lib/firebase_options.dart` está no `.gitignore` e **não vai para o repositório**: cada máquina precisa gerá-lo localmente.
+
+```bash
+dart pub global activate flutterfire_cli
+flutterfire configure --project=<id-do-projeto> --platforms=web
+```
+
+Peça o `<id-do-projeto>` a quem administra o projeto no Firebase. Nunca coloque chaves nem o id real em commits, README ou chat.
+
+### 7.2. Emulador do Auth (sem tocar no projeto real)
+
+Com o emulador do Firebase Auth rodando na porta `9099` (projeto `demo-guess-the-number`), aponte o app para ele:
+
+```bash
+flutter run -d chrome --dart-define=USE_AUTH_EMULATOR=true
+```
+
+O mesmo vale para `flutter build web --dart-define=USE_AUTH_EMULATOR=true`.
+
+### 7.3. Limitação do login com Google (até a parte 3)
+
+**Entrar com Google só funciona em `localhost`** até a parte 3 (domínios autorizados). Se abrir o jogo pelo IP da rede (ex.: `192.168.1.X`), use **e-mail e senha**; o app avisa quando o Google não está disponível naquele endereço.
+
+### 7.4. Perfil de antes do login (recuperação)
+
+Quem já jogava antes do login tem o perfil antigo (nick, cor, vitórias e XP) no servidor, ligado ao id que o navegador guardou em `rn_player_id`. No primeiro login o app tenta recuperar esse perfil sozinho, antes de criar qualquer outro.
+
+* **Abra o jogo no mesmo endereço de antes** (mesmo host e porta). O `rn_player_id` fica guardado no navegador **daquele endereço**: em outro endereço, ou em outro navegador, o app não encontra o id e o perfil antigo não é recuperado.
+* **Se o nick aparecer como "em uso"** (`Esse nick já está em uso.`) na tela de criar o perfil, **não crie outro perfil** com outro nick: fale com o administrador do servidor. Ele consegue ligar o perfil antigo à sua conta pelo comando `migrate` do backend (ou `migrate --replace`, se um perfil novo já tiver sido criado). Ver o README do backend.

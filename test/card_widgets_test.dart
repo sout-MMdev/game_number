@@ -15,6 +15,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_auth_service.dart';
+
 void main() {
   setUp(() {
     SafeRiveAsset.useFallbackInTests = true;
@@ -1019,11 +1021,23 @@ class _GameTestController extends GameController {
     : super(
         storage: storage,
         apiClient: ApiClient(
-          host: '127.0.0.1:1',
-          httpClient: MockClient((_) async => http.Response('{}', 404)),
+          host: '127.0.0.1:1', idToken: () async => 'tok:p1',
+          // Sem perfil e sem perfil antigo, como o servidor responde.
+          httpClient: MockClient(
+            (request) async => http.Response(
+              request.url.path == '/me/migrate'
+                  ? '{"error":"Nenhum perfil antigo para recuperar."}'
+                  : '{}',
+              404,
+            ),
+          ),
         ),
-        wsClient: WsClient(),
+        wsClient: WsClient(idToken: () async => 'tok:p1'),
+        auth: FakeAuthService()..signedInAs('p1'),
       );
+
+  @override
+  String get playerId => 'p1';
 
   MatchState? match;
   final guesses = <(String, int?)>[];

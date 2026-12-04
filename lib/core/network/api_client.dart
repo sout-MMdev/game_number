@@ -12,18 +12,35 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Resposta 401: sem login, ou token recusado pelo servidor.
+class UnauthorizedException extends ApiException {
+  const UnauthorizedException() : super('Faça login para continuar.');
+}
+
 class ApiClient {
   String _host;
+  final Future<String> Function() _tokenProvider;
   final http.Client _http;
 
-  ApiClient({required String host, http.Client? httpClient})
-      : _host = host,
-        _http = httpClient ?? http.Client();
+  ApiClient({
+    required String host,
+    required Future<String> Function() idToken,
+    http.Client? httpClient,
+  }) : _host = host,
+       _tokenProvider = idToken,
+       _http = httpClient ?? http.Client();
 
   void updateHost(String host) => _host = host;
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.http(_host, path, query);
+
+  /// Cabeçalhos com o token de login (buscado a cada chamada: o Firebase o
+  /// renova sozinho quando está perto de vencer).
+  Future<Map<String, String>> _headers({bool json = false}) async => {
+    'authorization': 'Bearer ${await _tokenProvider()}',
+    if (json) 'content-type': 'application/json',
+  };
 
   Future<bool> checkHealth() async {
     try {
@@ -36,21 +53,25 @@ class ApiClient {
     }
   }
 
-  Future<PlayerProfile> syncPlayer({
-    required String id,
+  /// Perfil da conta logada; `null` se ela ainda não criou o perfil.
+  Future<PlayerProfile?> getMyProfile() async {
+    final res = await _http
+        .get(_uri('/me'), headers: await _headers())
+        .timeout(const Duration(seconds: 5));
+    if (res.statusCode == 404) return null;
+    return PlayerProfile.fromJson(_decode(res));
+  }
+
+  Future<PlayerProfile> saveMyProfile({
     required String nick,
     required PlayerColor color,
   }) async {
     try {
       final res = await _http
           .post(
-            _uri('/players/sync'),
-            headers: {'content-type': 'application/json'},
-            body: jsonEncode({
-              'id': id,
-              'nick': nick,
-              'color': color.name,
-            }),
+            _uri('/me'),
+            headers: await _headers(json: true),
+            body: jsonEncode({'nick': nick, 'color': color.name}),
           )
           .timeout(const Duration(seconds: 5));
 
@@ -65,23 +86,51 @@ class ApiClient {
     }
   }
 
+  /// Texto com que o servidor confirma que não há perfil antigo a recuperar.
+  static const noLegacyProfileMessage = 'Nenhum perfil antigo para recuperar.';
+
+  /// Traz para a conta logada o perfil antigo (id guardado no aparelho);
+  /// `null` só quando o servidor confirma que não há perfil antigo (404 com
+  /// [noLegacyProfileMessage]). Qualquer outra resposta de erro lança.
+  Future<PlayerProfile?> migrateLegacyProfile(String legacyId) async {
+    final res = await _http
+        .post(
+          _uri('/me/migrate'),
+          headers: await _headers(json: true),
+          body: jsonEncode({'legacyId': legacyId}),
+        )
+        .timeout(const Duration(seconds: 5));
+    if (res.statusCode == 404 && _errorText(res) == noLegacyProfileMessage) {
+      return null;
+    }
+    return PlayerProfile.fromJson(_decode(res));
+  }
+
+  /// Campo `error` do corpo JSON, ou null se o corpo não for isso.
+  static String? _errorText(http.Response res) {
+    try {
+      final map = jsonDecode(res.body);
+      return map is Map<String, dynamic> ? map['error'] as String? : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<PlayerProfile?> getPlayer(String id) async {
     final res = await _http
-        .get(_uri('/players/$id'))
+        .get(_uri('/players/$id'), headers: await _headers())
         .timeout(const Duration(seconds: 5));
     if (res.statusCode == 404) return null;
     return PlayerProfile.fromJson(_decode(res));
   }
 
-  Future<List<PlayerProfile>> searchOnline({
-    required String query,
-    required String excludePlayerId,
-  }) async {
+  /// Jogadores online pelo nick (o servidor já exclui quem está logado).
+  Future<List<PlayerProfile>> searchOnline({required String query}) async {
     final res = await _http
-        .get(_uri('/players/online/search', {
-          'nick': query,
-          'excludeId': excludePlayerId,
-        }))
+        .get(
+          _uri('/players/online/search', {'nick': query}),
+          headers: await _headers(),
+        )
         .timeout(const Duration(seconds: 5));
     final data = _decode(res);
     final list = data['players'] as List<dynamic>? ?? [];
@@ -91,7 +140,6 @@ class ApiClient {
   }
 
   Future<MatchState> createSinglePlayerMatch({
-    required String playerId,
     required SecretMode secretMode,
     required NumberRange range,
     bool cardsEnabled = true,
@@ -99,9 +147,8 @@ class ApiClient {
     final res = await _http
         .post(
           _uri('/matches/single'),
-          headers: {'content-type': 'application/json'},
+          headers: await _headers(json: true),
           body: jsonEncode({
-            'playerId': playerId,
             'secretMode': secretMode.name,
             'maxRange': range.maxValue,
             'cardsEnabled': cardsEnabled,
@@ -112,6 +159,7 @@ class ApiClient {
   }
 
   Map<String, dynamic> _decode(http.Response res) {
+    if (res.statusCode == 401) throw const UnauthorizedException();
     final map = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode >= 400) {
       throw ApiException(

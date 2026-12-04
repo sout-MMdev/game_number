@@ -55,6 +55,8 @@ class _GameScreenState extends State<GameScreen> {
 
   void _onUpdate() {
     if (!mounted) return;
+    // Sessão encerrada: as mensagens são da tela de login.
+    if (!widget.controller.isSignedIn) return;
     final err = widget.controller.errorMessage;
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));

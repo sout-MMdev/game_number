@@ -11,11 +11,16 @@ class ProfileSetupScreen extends StatefulWidget {
   final bool isEditing;
   final VoidCallback onSaved;
 
+  /// "Sair" da criação do perfil (a conta ainda não tem nick). Na edição não
+  /// aparece: o painel já tem o seu.
+  final VoidCallback? onSignOut;
+
   const ProfileSetupScreen({
     super.key,
     required this.controller,
     this.isEditing = false,
     required this.onSaved,
+    this.onSignOut,
   });
 
   @override
@@ -59,6 +64,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       color: _selectedColor,
     );
     if (!mounted) return;
+    // Sessão encerrada (ex.: login vencido): a mensagem é da tela de login.
+    if (!widget.controller.isSignedIn) return;
 
     if (ok) {
       widget.onSaved();
@@ -77,7 +84,20 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     return Scaffold(
       appBar: widget.isEditing
           ? AppBar(title: const Text('Editar Perfil'))
-          : null,
+          : widget.onSignOut == null
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              actions: [
+                TextButton.icon(
+                  key: const Key('profile-sign-out'),
+                  onPressed: widget.onSignOut,
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Sair'),
+                ),
+                const SizedBox(width: 4),
+              ],
+            ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

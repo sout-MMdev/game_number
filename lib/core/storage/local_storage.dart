@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../models/game_models.dart';
 
@@ -27,17 +26,14 @@ class LocalStorage {
     return LocalStorage._(prefs);
   }
 
-  Future<String> getOrCreatePlayerId() async {
-    final existing = _prefs.getString(_keyPlayerId);
-    if (existing != null && existing.isNotEmpty) {
-      return existing;
-    }
-    final generated = const Uuid().v4();
-    await _prefs.setString(_keyPlayerId, generated);
-    return generated;
+  /// Id de jogador de antes do login (guardado no aparelho), usado só para
+  /// recuperar o perfil antigo. Não cria nada.
+  String? get legacyPlayerId {
+    final id = _prefs.getString(_keyPlayerId);
+    return id == null || id.isEmpty ? null : id;
   }
 
-  Future<void> savePlayerId(String id) => _prefs.setString(_keyPlayerId, id);
+  Future<void> clearLegacyPlayerId() => _prefs.remove(_keyPlayerId);
 
   String get serverHost {
     final saved = _prefs.getString(_keyServerHost);
@@ -80,5 +76,12 @@ class LocalStorage {
   Future<void> saveProfileDraft(String nick, PlayerColor color) async {
     await _prefs.setString(_keyLastNick, nick);
     await _prefs.setString(_keyLastColor, color.name);
+  }
+
+  /// Apaga o rascunho de nick e cor (ao sair: a próxima conta não pode ver o
+  /// nick nem a cor da anterior).
+  Future<void> clearProfileDraft() async {
+    await _prefs.remove(_keyLastNick);
+    await _prefs.remove(_keyLastColor);
   }
 }

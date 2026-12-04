@@ -19,14 +19,25 @@ class WsEvent {
 /// chamado.
 class WsClient {
   WsClient({
+    required Future<String> Function() idToken,
     WebSocketChannel Function(Uri uri)? connector,
     Duration Function(int attempt)? reconnectDelay,
-  })  : _connector = connector ?? WebSocketChannel.connect,
-        _reconnectDelay = reconnectDelay ?? defaultReconnectDelay;
+  }) : _tokenProvider = idToken,
+       _connector = connector ?? WebSocketChannel.connect,
+       _reconnectDelay = reconnectDelay ?? defaultReconnectDelay;
 
   /// Código com que o servidor fecha uma conexão substituída por outra do
   /// mesmo jogador (mesmo valor de `WsHandler.replacedCloseCode` no backend).
   static const int replacedCloseCode = 4000;
+
+  /// Código com que o servidor recusa a conexão por falta de login ou token
+  /// inválido (mesmo valor do backend).
+  static const int unauthorizedCloseCode = 4001;
+
+  /// Código com que o servidor fecha quando não conseguiu conferir o token
+  /// agora (ex.: sem rede para buscar as chaves do Google). Não é falta de
+  /// login: conta como queda comum e o cliente reconecta, como no 1011.
+  static const int unavailableCloseCode = 4002;
 
   /// Espera antes da tentativa [attempt] (1, 2, 3...): 1 s, 2 s, 4 s, 8 s e
   /// depois 10 s para sempre.
@@ -36,6 +47,7 @@ class WsClient {
     return Duration(seconds: 1 << (attempt - 1));
   }
 
+  final Future<String> Function() _tokenProvider;
   final WebSocketChannel Function(Uri uri) _connector;
   final Duration Function(int attempt) _reconnectDelay;
 
@@ -46,42 +58,82 @@ class WsClient {
 
   Uri? _uri;
   String? _host;
-  String? _playerId;
   bool _isConnected = false;
   bool _shouldReconnect = false;
   int _attempt = 0;
+  int _openGeneration = 0;
+
+  /// Há uma abertura buscando o token (ainda sem canal).
+  bool _opening = false;
+
+  /// A abertura em andamento, para quem chama `connect()` durante ela.
+  Future<void>? _pendingOpen;
 
   Stream<WsEvent> get events => _eventsController.stream;
   bool get isConnected => _isConnected;
 
-  Future<void> connect({
-    required String host,
-    required String playerId,
-  }) async {
-    if (_isConnected && _host == host && _playerId == playerId) {
-      return;
+  Future<void> connect({required String host}) async {
+    if (_host == host) {
+      if (_opening) {
+        await _pendingOpen;
+        return;
+      }
+      if (_isConnected) return;
     }
     await disconnect();
     _host = host;
-    _playerId = playerId;
     _uri = Uri(
       scheme: 'ws',
       host: host.contains(':') ? host.split(':').first : host,
-      port: host.contains(':') ? int.tryParse(host.split(':').last) ?? 8080 : 8080,
+      port: host.contains(':')
+          ? int.tryParse(host.split(':').last) ?? 8080
+          : 8080,
       path: '/ws',
-      queryParameters: {'playerId': playerId},
     );
     _shouldReconnect = true;
     _attempt = 0;
-    _open();
+    await _open();
   }
 
-  void _open() {
+  /// Cada abertura busca um token novo e o manda como primeira mensagem
+  /// (o token nunca vai na URL).
+  Future<void> _open() {
+    final future = _openNow();
+    _pendingOpen = future;
+    future.then((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_pendingOpen, future)) _pendingOpen = null;
+    });
+    return future;
+  }
+
+  Future<void> _openNow() async {
     final uri = _uri;
     if (uri == null || !_shouldReconnect) return;
 
+    final generation = ++_openGeneration;
+    final String token;
+    _opening = true;
+    try {
+      token = await _tokenProvider();
+    } catch (_) {
+      if (generation == _openGeneration) _opening = false;
+      if (generation != _openGeneration || !_shouldReconnect) return;
+      _eventsController.add(const WsEvent('disconnected', {}));
+      _scheduleReconnect();
+      return;
+    }
+    if (generation == _openGeneration) _opening = false;
+    // disconnect() (ou outro connect) aconteceu enquanto o token era buscado.
+    if (generation != _openGeneration || !_shouldReconnect) return;
+
     final channel = _connector(uri);
     _channel = channel;
+    channel.sink.add(
+      jsonEncode({
+        'action': 'auth',
+        'payload': {'token': token},
+      }),
+    );
     // Mensagens enviadas antes do handshake terminar ficam em buffer no canal.
     _isConnected = true;
     // Falhas de handshake também chegam pelo stream (erro + done); aqui só
@@ -118,16 +170,32 @@ class WsClient {
       return;
     }
 
-    _eventsController.add(const WsEvent('disconnected', {}));
+    // Sem login (ou token recusado): reconectar só repetiria o erro.
+    if (channel.closeCode == unauthorizedCloseCode) {
+      _shouldReconnect = false;
+      _reconnectTimer?.cancel();
+      _eventsController.add(const WsEvent('unauthorized', {}));
+      return;
+    }
 
+    _eventsController.add(const WsEvent('disconnected', {}));
+    _scheduleReconnect();
+  }
+
+  void _scheduleReconnect() {
     if (!_shouldReconnect) return;
     _reconnectTimer?.cancel();
     _attempt++;
-    _reconnectTimer = Timer(_reconnectDelay(_attempt), _open);
+    _reconnectTimer = Timer(
+      _reconnectDelay(_attempt),
+      () => unawaited(_open()),
+    );
   }
 
   Future<void> disconnect() async {
     _shouldReconnect = false;
+    _openGeneration++;
+    _opening = false;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _isConnected = false;
@@ -171,14 +239,8 @@ class WsClient {
 
   bool leaveLobby() => _send('leave_lobby', {});
 
-  bool sendInvite({
-    required String matchId,
-    required String targetNick,
-  }) {
-    return _send('send_invite', {
-      'matchId': matchId,
-      'targetNick': targetNick,
-    });
+  bool sendInvite({required String matchId, required String targetNick}) {
+    return _send('send_invite', {'matchId': matchId, 'targetNick': targetNick});
   }
 
   bool respondInvite({
@@ -197,10 +259,7 @@ class WsClient {
     return _send('start_match', {'matchId': matchId});
   }
 
-  bool submitSecret({
-    required String matchId,
-    required int secretNumber,
-  }) {
+  bool submitSecret({required String matchId, required int secretNumber}) {
     return _send('submit_secret', {
       'matchId': matchId,
       'secretNumber': secretNumber,
@@ -249,19 +308,13 @@ class WsClient {
   }
 
   bool resync({String? matchId, required bool inLobby}) {
-    return _send('resync', {
-      'matchId': ?matchId,
-      'inLobby': inLobby,
-    });
+    return _send('resync', {'matchId': ?matchId, 'inLobby': inLobby});
   }
 
   bool _send(String action, Map<String, dynamic> payload) {
     final channel = _channel;
     if (channel == null || !_isConnected) return false;
-    channel.sink.add(jsonEncode({
-      'action': action,
-      'payload': payload,
-    }));
+    channel.sink.add(jsonEncode({'action': action, 'payload': payload}));
     return true;
   }
 

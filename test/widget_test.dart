@@ -11,11 +11,13 @@ import 'package:guess_the_number/features/dashboard/dashboard_screen.dart';
 import 'package:guess_the_number/features/game/game_screen.dart';
 import 'package:guess_the_number/features/lobby/lobby_screen.dart';
 import 'package:guess_the_number/features/onboarding/profile_setup_screen.dart';
-import 'package:guess_the_number/main.dart';
+import 'package:guess_the_number/app.dart';
 import 'package:guess_the_number/models/game_models.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_auth_service.dart';
 
 void main() {
   setUp(() {
@@ -217,6 +219,7 @@ void main() {
               onStartMultiplayer: () {},
               onOpenLobby: onOpenLobby(context),
               onOpenGame: onOpenGame(context),
+              onSignOut: () {},
             ),
           ),
         ),
@@ -353,10 +356,11 @@ void main() {
     final controller = GameController(
       storage: storage,
       apiClient: ApiClient(
-        host: '127.0.0.1:8080',
+        host: '127.0.0.1:8080', idToken: () async => 'tok:p1',
         httpClient: MockClient((_) async => http.Response('{}', 404)),
       ),
-      wsClient: WsClient(),
+      wsClient: WsClient(idToken: () async => 'tok:p1'),
+      auth: FakeAuthService()..signedInAs('p1'),
     );
     await controller.initialize();
 
@@ -391,7 +395,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'rn_player_id': 'p1'});
     final storage = await LocalStorage.init();
     final mockHttp = MockClient((request) async {
-      if (request.url.path == '/players/p1') {
+      if (request.url.path == '/me') {
         return http.Response(
           '{"id":"p1","nick":"Maxuel","color":"blue","wins":3,"losses":1,"matchesPlayed":4,"totalXp":30,"levelProgress":{"level":1,"xpInCurrentLevel":30,"xpRequiredForNextLevel":100,"isMaxLevel":false},"isOnline":true}',
           200,
@@ -411,8 +415,9 @@ void main() {
 
     final controller = GameController(
       storage: storage,
-      apiClient: ApiClient(host: '127.0.0.1:8080', httpClient: mockHttp),
-      wsClient: WsClient(),
+      apiClient: ApiClient(host: '127.0.0.1:8080', idToken: () async => 'tok:p1', httpClient: mockHttp),
+      wsClient: WsClient(idToken: () async => 'tok:p1'),
+      auth: FakeAuthService()..signedInAs('p1'),
     );
     await controller.initialize();
 
@@ -451,6 +456,7 @@ void main() {
           onStartMultiplayer: () {},
           onOpenLobby: () {},
           onOpenGame: () {},
+          onSignOut: () {},
         ),
       ),
     );
@@ -591,11 +597,15 @@ class _LobbyTestController extends GameController {
       : super(
           storage: storage,
           apiClient: ApiClient(
-            host: '127.0.0.1:1',
+            host: '127.0.0.1:1', idToken: () async => 'tok:p1',
             httpClient: MockClient((_) async => http.Response('{}', 404)),
           ),
-          wsClient: WsClient(),
+          wsClient: WsClient(idToken: () async => 'tok:p1'),
+          auth: FakeAuthService()..signedInAs('p1'),
         );
+
+  @override
+  String get playerId => 'p1';
 
   LobbyRoom? lobby;
 

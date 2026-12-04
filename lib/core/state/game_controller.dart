@@ -3,9 +3,29 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../models/game_models.dart';
+import '../auth/auth_service.dart';
 import '../network/api_client.dart';
 import '../network/ws_client.dart';
 import '../storage/local_storage.dart';
+
+/// Situação da sessão (o navegador raiz decide a tela por ela).
+enum SessionState {
+  /// Sem login.
+  signedOut,
+
+  /// Com login, mas o servidor ainda não confirmou se há perfil (rede caiu,
+  /// prazo esgotado, erro 5xx...). **Não** é "sem perfil": a tela de nick não
+  /// pode abrir, senão quem tem perfil antigo cria outro e fica sem ele.
+  notLoaded,
+
+  /// O servidor confirmou que a conta não tem perfil: `/me` respondeu 404 e
+  /// não há id antigo no aparelho ou o `/me/migrate` respondeu 404 "Nenhum
+  /// perfil antigo para recuperar.".
+  noProfile,
+
+  /// Perfil carregado.
+  ready,
+}
 
 /// Controlador central do app: gerencia perfil, conexão local, lobby e partida.
 class GameController extends ChangeNotifier {
@@ -27,18 +47,35 @@ class GameController extends ChangeNotifier {
   static const replacedMessage =
       'Você abriu o jogo em outra aba ou aparelho. Esta tela foi desconectada.';
 
+  /// Mensagem exibida quando o servidor recusa o login da conexão.
+  static const sessionExpiredMessage = 'Sua sessão expirou. Entre de novo.';
+
+  /// Mensagem fixa após "Esqueci minha senha" (não revela se a conta existe).
+  static const resetSentMessage =
+      'Se existir uma conta com esse e-mail, enviamos um link para redefinir a senha.';
+
+  static const emptyFieldsMessage = 'Preencha o e-mail e a senha.';
+  static const passwordMismatchMessage = 'As senhas não conferem.';
+
   final LocalStorage _storage;
   final ApiClient _apiClient;
   final WsClient _wsClient;
+  final AuthService _auth;
 
   StreamSubscription<WsEvent>? _wsSub;
 
-  late String _playerId;
   PlayerProfile? _profile;
   LobbyRoom? _currentLobby;
   MatchState? _currentMatch;
   InvitePayload? _pendingInvite;
   GuessRecord? _lastGuessRecord;
+
+  /// Muda a cada troca de conta (entrar/sair). Chamadas assíncronas da conta
+  /// anterior que terminam depois descartam o resultado.
+  int _sessionGeneration = 0;
+
+  /// O servidor respondeu sobre o perfil desta sessão (com perfil ou sem).
+  bool _sessionLoaded = false;
 
   bool _isConnected = false;
   bool _connectionReplaced = false;
@@ -55,11 +92,22 @@ class GameController extends ChangeNotifier {
     required LocalStorage storage,
     required ApiClient apiClient,
     required WsClient wsClient,
+    required AuthService auth,
   }) : _storage = storage,
        _apiClient = apiClient,
-       _wsClient = wsClient;
+       _wsClient = wsClient,
+       _auth = auth;
 
-  String get playerId => _playerId;
+  bool get isSignedIn => _auth.currentUser != null;
+
+  SessionState get sessionState {
+    if (!isSignedIn) return SessionState.signedOut;
+    if (!_sessionLoaded) return SessionState.notLoaded;
+    return _profile != null ? SessionState.ready : SessionState.noProfile;
+  }
+
+  /// Uid da conta logada; `''` sem login.
+  String get playerId => _auth.currentUser?.uid ?? '';
   String get serverHost => _storage.serverHost;
   String? get savedNick => _storage.lastNick;
   PlayerColor? get savedColor => _storage.lastColor;
@@ -82,25 +130,198 @@ class GameController extends ChangeNotifier {
       _profile!.levelProgress.level > _previousLevelBeforeMatch!;
 
   Future<void> initialize() async {
-    _playerId = await _storage.getOrCreatePlayerId();
     _apiClient.updateHost(_storage.serverHost);
 
     _wsSub = _wsClient.events.listen(_handleWsEvent);
-    await _tryRestoreProfile();
+    await _auth.ready();
+    if (isSignedIn) await _loadSession();
+    notifyListeners();
   }
 
-  Future<void> _tryRestoreProfile() async {
+  /// Depois do login: carrega o perfil (migrando o perfil antigo do aparelho,
+  /// se for o caso) e conecta o jogo.
+  ///
+  /// Devolve true só quando o servidor respondeu sobre o perfil: com perfil,
+  /// ou confirmando que não há (ver [SessionState.noProfile]). Qualquer outra
+  /// falha (rede, prazo, 5xx, 400...) deixa a sessão não carregada, com a
+  /// mensagem em [errorMessage].
+  Future<bool> _loadSession() async {
+    final generation = _sessionGeneration;
     try {
-      final existing = await _apiClient.getPlayer(_playerId);
-      if (existing != null) {
-        _profile = existing;
-        await _storage.saveProfileDraft(existing.nick, existing.color);
+      var profile = await _apiClient.getMyProfile();
+      if (generation != _sessionGeneration) return false;
+      final legacyId = _storage.legacyPlayerId;
+      if (profile == null && legacyId != null) {
+        profile = await _apiClient.migrateLegacyProfile(legacyId);
+        if (generation != _sessionGeneration) return false;
+        if (profile != null) await _storage.clearLegacyPlayerId();
+      }
+      // Também sem perfil: não deixar o de outro servidor na tela.
+      _profile = profile;
+      _sessionLoaded = true;
+      if (profile != null) {
+        await _storage.saveProfileDraft(profile.nick, profile.color);
+        if (generation != _sessionGeneration) return false;
         await _ensureWsConnected();
       }
+    } on UnauthorizedException {
+      if (generation != _sessionGeneration) return false;
+      await _expireSession();
+      return false;
+    } on ApiException catch (e) {
+      if (generation != _sessionGeneration) return false;
+      _sessionLoaded = false;
+      _errorMessage = e.message;
     } catch (_) {
-      // Servidor local pode ainda não estar configurado; o usuário pode configurar na tela inicial.
+      if (generation != _sessionGeneration) return false;
+      _sessionLoaded = false;
+      _errorMessage = _serverUnreachableMessage;
     }
     notifyListeners();
+    return _sessionLoaded;
+  }
+
+  String get _serverUnreachableMessage =>
+      'Não foi possível conectar ao servidor em ${_storage.serverHost}.';
+
+  /// Tenta de novo carregar a sessão que não carregou (ex.: o servidor estava
+  /// fora do ar ao abrir o app). Devolve true se carregou.
+  Future<bool> reloadSession() async {
+    if (!isSignedIn) return false;
+    final generation = _sessionGeneration;
+    _setLoading(true);
+    _clearMessages();
+    try {
+      final loaded = await _loadSession();
+      return loaded && generation == _sessionGeneration;
+    } finally {
+      // Só a chamada da sessão atual mexe no loading.
+      if (generation == _sessionGeneration) _setLoading(false);
+    }
+  }
+
+  Future<bool> signInWithEmail(String email, String password) {
+    if (email.trim().isEmpty || password.isEmpty) {
+      return _rejectInput(emptyFieldsMessage);
+    }
+    return _enter(() => _auth.signInWithEmail(email, password));
+  }
+
+  Future<bool> createAccount(
+    String email,
+    String password,
+    String confirmPassword,
+  ) {
+    if (email.trim().isEmpty || password.isEmpty) {
+      return _rejectInput(emptyFieldsMessage);
+    }
+    if (password != confirmPassword) {
+      return _rejectInput(passwordMismatchMessage);
+    }
+    return _enter(() => _auth.createAccount(email, password));
+  }
+
+  Future<bool> signInWithGoogle() => _enter(_auth.signInWithGoogle);
+
+  Future<void> sendPasswordReset(String email) async {
+    _clearMessages();
+    if (email.trim().isEmpty) {
+      _errorMessage = emptyFieldsMessage;
+      notifyListeners();
+      return;
+    }
+    final generation = _sessionGeneration;
+    _setLoading(true);
+    try {
+      await _auth.sendPasswordReset(email);
+      if (generation != _sessionGeneration) return;
+      _infoMessage = resetSentMessage;
+    } on AuthFailure catch (failure) {
+      if (generation != _sessionGeneration) return;
+      _errorMessage = failure.message;
+    } catch (_) {
+      if (generation != _sessionGeneration) return;
+      _errorMessage = authGenericMessage;
+    } finally {
+      // Só a chamada da sessão atual mexe no loading.
+      if (generation == _sessionGeneration) _setLoading(false);
+    }
+  }
+
+  /// Encerra a sessão e descarta tudo que era da conta anterior.
+  Future<void> signOut() async {
+    await _endSession();
+    notifyListeners();
+  }
+
+  /// Limpa a sessão sem notificar (quem chama decide a notificação).
+  Future<void> _endSession() async {
+    _sessionGeneration++;
+    _sessionLoaded = false;
+    _isLoading = false;
+    // Desconectar é obrigatório: a próxima conta precisa de uma conexão nova,
+    // autenticada com o token dela.
+    await _wsClient.disconnect();
+    _profile = null;
+    _currentLobby = null;
+    _currentMatch = null;
+    _pendingInvite = null;
+    _lastGuessRecord = null;
+    _lastXpGained = null;
+    _previousLevelBeforeMatch = null;
+    _pendingLeaveLobby = false;
+    _connectionReplaced = false;
+    _isConnected = false;
+    _clearMessages();
+    // A próxima conta sem perfil não pode ver o nick e a cor desta.
+    await _storage.clearProfileDraft();
+    await _auth.signOut();
+  }
+
+  /// A mensagem já está no lugar quando a notificação única sai, para o
+  /// navegador abrir o login com ela e as telas antigas não a consumirem.
+  Future<void> _expireSession() async {
+    await _endSession();
+    _errorMessage = sessionExpiredMessage;
+    notifyListeners();
+  }
+
+  Future<bool> _rejectInput(String message) async {
+    _clearMessages();
+    _errorMessage = message;
+    notifyListeners();
+    return false;
+  }
+
+  /// Entra e carrega a sessão. Devolve true só com a sessão carregada (ver
+  /// [_loadSession]); senão a pessoa fica no login com a mensagem, e entrar de
+  /// novo tenta outra vez.
+  Future<bool> _enter(Future<void> Function() action) async {
+    final generation = ++_sessionGeneration;
+    _sessionLoaded = false;
+    _setLoading(true);
+    _clearMessages();
+    try {
+      try {
+        await action();
+      } on AuthFailure catch (failure) {
+        if (generation == _sessionGeneration) _errorMessage = failure.message;
+        return false;
+      } catch (_) {
+        if (generation == _sessionGeneration) {
+          _errorMessage = authGenericMessage;
+        }
+        return false;
+      }
+      if (generation != _sessionGeneration) return false;
+      final loaded = await _loadSession();
+      // Outra troca de conta aconteceu enquanto carregava: o resultado não é
+      // mais desta chamada.
+      return loaded && generation == _sessionGeneration;
+    } finally {
+      // Só a chamada da sessão atual mexe no loading.
+      if (generation == _sessionGeneration) _setLoading(false);
+    }
   }
 
   Future<void> updateServerHost(String host) async {
@@ -108,45 +329,59 @@ class GameController extends ChangeNotifier {
     _apiClient.updateHost(_storage.serverHost);
     await _wsClient.disconnect();
     _isConnected = false;
-    await _tryRestoreProfile();
+    if (isSignedIn) await _loadSession();
     notifyListeners();
   }
 
   Future<bool> checkServerHealth() => _apiClient.checkHealth();
 
+  /// Cria ou edita o perfil. Antes de criar o primeiro, tenta recuperar o
+  /// perfil antigo do aparelho: criar outro deixaria o antigo preso (o
+  /// servidor recusa migrar para quem já tem perfil). Se essa tentativa
+  /// falhar, nada é criado.
   Future<bool> syncProfile({
     required String nick,
     required PlayerColor color,
   }) async {
+    final generation = _sessionGeneration;
     _setLoading(true);
     _clearMessages();
     try {
-      final synced = await _apiClient.syncPlayer(
-        id: _playerId,
-        nick: nick,
-        color: color,
-      );
-      if (synced.id != _playerId) {
-        // Aparelho novo com um nick que já existia: o servidor devolveu o perfil
-        // antigo (com o placar); este aparelho passa a usá-lo daqui em diante.
-        _playerId = synced.id;
-        await _storage.savePlayerId(synced.id);
+      PlayerProfile? synced;
+      final legacyId = _storage.legacyPlayerId;
+      if (_profile == null && legacyId != null) {
+        synced = await _apiClient.migrateLegacyProfile(legacyId);
+        if (generation != _sessionGeneration) return false;
+        if (synced != null) await _storage.clearLegacyPlayerId();
       }
+      synced ??= await _apiClient.saveMyProfile(nick: nick, color: color);
+      if (generation != _sessionGeneration) return false;
       _profile = synced;
+      _sessionLoaded = true;
       await _storage.saveProfileDraft(synced.nick, synced.color);
+      if (generation != _sessionGeneration) return false;
       await _ensureWsConnected();
-      _setLoading(false);
       return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      _setLoading(false);
+    } on UnauthorizedException {
+      // Login vencido: igual ao /me (volta ao login com a mensagem).
+      if (generation != _sessionGeneration) return false;
+      await _expireSession();
       return false;
+    } catch (e) {
+      if (generation != _sessionGeneration) return false;
+      _errorMessage = e is ApiException ? e.message : _serverUnreachableMessage;
+      return false;
+    } finally {
+      // Só a chamada da sessão atual mexe no loading.
+      if (generation == _sessionGeneration) _setLoading(false);
     }
   }
 
   Future<void> refreshProfile() async {
+    final generation = _sessionGeneration;
     try {
-      final fetched = await _apiClient.getPlayer(_playerId);
+      final fetched = await _apiClient.getMyProfile();
+      if (generation != _sessionGeneration) return;
       if (fetched != null) {
         _profile = fetched;
         notifyListeners();
@@ -156,10 +391,7 @@ class GameController extends ChangeNotifier {
 
   Future<List<PlayerProfile>> searchOnlinePlayers(String query) async {
     try {
-      return await _apiClient.searchOnline(
-        query: query,
-        excludePlayerId: _playerId,
-      );
+      return await _apiClient.searchOnline(query: query);
     } catch (e) {
       _errorMessage = e.toString();
       notifyListeners();
@@ -172,25 +404,28 @@ class GameController extends ChangeNotifier {
     required NumberRange range,
     bool cardsEnabled = true,
   }) async {
+    final generation = _sessionGeneration;
     _setLoading(true);
     _clearMessages();
     try {
       await _ensureWsConnected();
+      if (generation != _sessionGeneration) return false;
       _previousLevelBeforeMatch = _profile?.levelProgress.level;
       _lastXpGained = null;
       _lastGuessRecord = null;
 
       final match = await _apiClient.createSinglePlayerMatch(
-        playerId: _playerId,
         secretMode: secretMode,
         range: range,
         cardsEnabled: cardsEnabled,
       );
+      if (generation != _sessionGeneration) return false;
       _currentMatch = match;
       _currentLobby = null;
       _setLoading(false);
       return true;
     } catch (e) {
+      if (generation != _sessionGeneration) return false;
       _errorMessage = e.toString();
       _setLoading(false);
       return false;
@@ -356,7 +591,7 @@ class GameController extends ChangeNotifier {
 
   Future<void> _ensureWsConnected() async {
     if (_wsClient.isConnected) return;
-    await _wsClient.connect(host: _storage.serverHost, playerId: _playerId);
+    await _wsClient.connect(host: _storage.serverHost);
   }
 
   void _handleWsEvent(WsEvent wsEvent) {
@@ -373,6 +608,8 @@ class GameController extends ChangeNotifier {
         if (!leftLobby) _resyncIfNeeded();
       case 'disconnected':
         _isConnected = false;
+      case 'unauthorized':
+        if (isSignedIn) unawaited(_expireSession());
       case 'replaced':
         _isConnected = false;
         _connectionReplaced = true;

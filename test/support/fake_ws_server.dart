@@ -10,8 +10,11 @@ class FakeWsServer {
   final List<WebSocket> sockets = [];
   final List<Map<String, dynamic>> received = [];
 
-  /// Endereço de cada conexão aceita (ex.: para conferir o `playerId`).
+  /// Endereço de cada conexão aceita (ex.: para conferir que não há token na URL).
   final List<Uri> connectionUris = [];
+
+  /// Token de cada mensagem `auth` recebida (a 1ª mensagem de cada conexão).
+  final List<String> authTokens = [];
   int requests = 0;
 
   /// Chamado a cada conexão aceita (índice 0 = primeira).
@@ -29,11 +32,18 @@ class FakeWsServer {
       final socket = await WebSocketTransformer.upgrade(request);
       final index = sockets.length;
       sockets.add(socket);
-      socket.add(jsonEncode({'event': 'connected', 'payload': {}}));
-      socket.listen(
-        (raw) => received.add(jsonDecode(raw as String) as Map<String, dynamic>),
-        onError: (_) {},
-      );
+      // Como o servidor real: só responde `connected` depois do `auth`, que
+      // não entra em `received`.
+      socket.listen((raw) {
+        final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+        if (msg['action'] == 'auth') {
+          final payload = msg['payload'] as Map<String, dynamic>;
+          authTokens.add(payload['token'] as String);
+          socket.add(jsonEncode({'event': 'connected', 'payload': {}}));
+          return;
+        }
+        received.add(msg);
+      }, onError: (_) {});
       onConnection?.call(socket, index);
     });
   }

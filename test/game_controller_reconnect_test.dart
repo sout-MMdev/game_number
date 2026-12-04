@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_auth_service.dart';
 import 'support/fake_ws_server.dart';
 
 const _profileJson =
@@ -37,17 +38,19 @@ void main() {
     final storage = await LocalStorage.init();
     final mockHttp = MockClient((request) async {
       switch (request.url.path) {
-        case '/players/p1':
+        case '/me':
           return http.Response(_profileJson, 200);
         case '/matches/single':
           return http.Response(_matchJson, 200);
       }
       return http.Response('{"error":"not found"}', 404);
     });
+    final auth = FakeAuthService()..signedInAs('p1');
     controller = GameController(
       storage: storage,
-      apiClient: ApiClient(host: server.host, httpClient: mockHttp),
-      wsClient: WsClient(reconnectDelay: (_) => reconnectDelay),
+      apiClient: ApiClient(host: server.host, idToken: auth.idToken, httpClient: mockHttp),
+      wsClient: WsClient(idToken: auth.idToken, reconnectDelay: (_) => reconnectDelay),
+      auth: auth,
     );
     await controller.initialize();
     await waitFor(() => controller.isConnected);
