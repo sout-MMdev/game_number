@@ -248,6 +248,53 @@ void main() {
     h.controller.dispose();
   });
 
+  testWidgets(
+      'como o main: com login guardado e servidor dormindo, initialize() '
+      'termina logo e a tela de acordar aparece depois do prazo curto',
+      (tester) async {
+    final h = await _Harness.create();
+    h.healthDelay = const Duration(milliseconds: 100); // lento e ainda 503
+
+    // Igual ao main(): espera o initialize() e só então monta o app.
+    var initialized = false;
+    unawaited(h.controller.initialize().whenComplete(() => initialized = true));
+    await tester.pump(const Duration(milliseconds: 50)); // < prazo curto
+    expect(
+      initialized,
+      isTrue,
+      reason: 'initialize() esperou o servidor acordar: nada seria desenhado',
+    );
+
+    await tester.pumpWidget(GuessTheNumberApp(controller: h.controller));
+    expect(find.byType(HomeSplashScreen), findsOneWidget);
+    expect(find.text(wakingText), findsNothing);
+    expect(h.controller.sessionState, SessionState.notLoaded);
+
+    // Passou do prazo curto: a tela de acordar cobre a inicial.
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(h.controller.serverWakeStatus, ServerWakeStatus.waking);
+    expect(find.text(wakingText), findsOneWidget);
+
+    // O servidor acorda: a sessão carrega sozinha e a tela some.
+    h.up = true;
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(h.controller.serverWakeStatus, ServerWakeStatus.awake);
+    expect(find.text(wakingText), findsNothing);
+    expect(h.controller.sessionState, SessionState.noProfile);
+    h.controller.dispose();
+  });
+
+  testWidgets('sem SERVER_URL, initialize() continua esperando a sessão',
+      (tester) async {
+    final h = await _Harness.create(config: const AppConfig());
+    await h.controller.initialize();
+
+    expect(h.controller.sessionState, SessionState.noProfile);
+    expect(h.healthCalls, 0);
+    h.controller.dispose();
+  });
+
   testWidgets('sem login, servidor lento não mostra a tela de acordar',
       (tester) async {
     final h = await _Harness.create(signedIn: false);

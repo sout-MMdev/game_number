@@ -219,7 +219,19 @@ class GameController extends ChangeNotifier {
     // Publicado: já começa a acordar o servidor, sem esperar o login.
     if (isPublished) unawaited(ensureServerAwake());
     await _auth.ready();
-    if (isSignedIn) await _loadSession();
+    if (isSignedIn) {
+      if (isPublished) {
+        // Sem esperar: o servidor pode levar até 1 min para acordar e o main()
+        // só desenha o app depois do initialize(). A tela inicial aparece já e
+        // a de acordar a cobre depois do prazo curto. A _loadSession trata os
+        // próprios erros e avisa quando termina; "ENTRAR NO JOGO" com a sessão
+        // ainda não carregada chama reloadSession(), que reaproveita o mesmo
+        // acordar.
+        unawaited(_loadSession());
+      } else {
+        await _loadSession();
+      }
+    }
     notifyListeners();
   }
 
