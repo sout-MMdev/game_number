@@ -72,6 +72,7 @@ class _FakeSink implements WebSocketSink {
 
 class _Harness {
   bool up = false;
+  Duration healthDelay = Duration.zero;
   int healthCalls = 0;
   String? meBody; // null: 404 (conta sem perfil)
   final channels = <_FakeChannel>[];
@@ -89,6 +90,9 @@ class _Harness {
     final mock = MockClient((request) async {
       if (request.url.path == '/health') {
         h.healthCalls++;
+        if (h.healthDelay > Duration.zero) {
+          await Future<void>.delayed(h.healthDelay);
+        }
         return http.Response('{"status":"ok"}', h.up ? 200 : 503);
       }
       if (request.url.path == '/me') {
@@ -210,6 +214,37 @@ void main() {
     expect(find.byKey(const ValueKey('server-wake-screen')), findsNothing);
     expect(h.controller.serverWakeStatus, ServerWakeStatus.awake);
     expect(h.controller.sessionState, SessionState.noProfile);
+    h.controller.dispose();
+  });
+
+  testWidgets(
+      'tentativa lenta que responde 200 depois da desistência não muda o status',
+      (tester) async {
+    final h = await _Harness.create();
+    h.up = true;
+    h.healthDelay = const Duration(milliseconds: 2500); // passa dos 2 s
+    await tester.pumpWidget(GuessTheNumberApp(controller: h.controller));
+    unawaited(h.controller.initialize());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 1800));
+    expect(h.controller.serverWakeStatus, ServerWakeStatus.failed);
+    expect(find.text(failedText), findsOneWidget);
+
+    // A resposta atrasada chega depois do `failed`.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(h.controller.serverWakeStatus, ServerWakeStatus.failed);
+    expect(find.text(failedText), findsOneWidget);
+    expect(h.controller.sessionState, SessionState.notLoaded);
+    expect(tester.takeException(), isNull);
+
+    // Só o "Tentar de novo" leva a `awake`.
+    h.healthDelay = Duration.zero;
+    await tester.tap(find.byKey(const ValueKey('server-wake-retry')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(h.controller.serverWakeStatus, ServerWakeStatus.awake);
     h.controller.dispose();
   });
 

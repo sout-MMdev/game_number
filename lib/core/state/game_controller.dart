@@ -462,6 +462,9 @@ class GameController extends ChangeNotifier {
 
     void finish(bool ok) {
       if (!current()) return;
+      // Encerra a rodada: respostas atrasadas de tentativas lentas não valem
+      // mais (só `retryServerWake()` leva de `failed` a `awake`).
+      _wakeRun++;
       _cancelWakeTimers();
       _wakeFuture = null;
       _wakeCompleter = null;
