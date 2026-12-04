@@ -138,7 +138,7 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'RANDOM NUMBER',
+                        'GUESS THE NUMBER',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 32,

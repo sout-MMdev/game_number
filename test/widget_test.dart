@@ -373,9 +373,13 @@ void main() {
     await controller.initialize();
 
     // 1. App raiz (HomeSplashScreen com dotLottie)
-    await tester.pumpWidget(RandomNumberApp(controller: controller));
+    await tester.pumpWidget(GuessTheNumberApp(controller: controller));
     await tester.pump();
-    expect(find.text('RANDOM NUMBER'), findsOneWidget);
+    expect(find.text('GUESS THE NUMBER'), findsOneWidget);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
+      'Guess the number',
+    );
     expect(find.text('ENTRAR NO JOGO'), findsOneWidget);
 
     // 2. ProfileSetupScreen

@@ -29,18 +29,18 @@ Future<void> main() async {
   );
   await controller.initialize();
 
-  runApp(RandomNumberApp(controller: controller));
+  runApp(GuessTheNumberApp(controller: controller));
 }
 
-class RandomNumberApp extends StatelessWidget {
+class GuessTheNumberApp extends StatelessWidget {
   final GameController controller;
 
-  const RandomNumberApp({super.key, required this.controller});
+  const GuessTheNumberApp({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Random Number',
+      title: 'Guess the number',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: AppColors.background,
