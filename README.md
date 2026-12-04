@@ -1,4 +1,4 @@
-# Random Number (`game_number`)
+# Guess the number (`guess_the_number`)
 
 Jogo mobile multiplayer local desenvolvido em **Flutter** (frontend) e **Dart** (backend), projetado para rodar localmente na mesma rede Wi-Fi.
 
@@ -6,8 +6,9 @@ Jogo mobile multiplayer local desenvolvido em **Flutter** (frontend) e **Dart** 
 
 ## 1. Stack e Estrutura de Repositórios
 
-* **Frontend (Mobile):** Flutter `3.47.4` / Dart `3.13.3` — pasta atual (`game_number`)
-* **Backend (Servidor Local):** Dart `3.13.3` (`shelf`, `shelf_router`, `shelf_web_socket`) — pasta `../backend_game_number` (ou `C:\Users\maxue\OneDrive\Documentos\backend_game_number`)
+* **Pastas do projeto:** `frontend/` (este repositório, `guess_the_number`) e `backend/` (repositório privado `guess_the_number_backend`), lado a lado na mesma pasta.
+* **Frontend (Mobile):** Flutter `3.47.4` / Dart `3.13.3` — pasta `frontend`
+* **Backend (Servidor Local):** Dart `3.13.3` (`shelf`, `shelf_router`, `shelf_web_socket`) — pasta `../backend`
 * **Comunicação:**
   * **HTTP / REST:** Sincronização de perfil, consulta de painel, busca de jogadores online e criação de partida Single Player.
   * **WebSocket:** Convites em tempo real pelo nick, sala/lobby, escolha de número secreto, turnos e palpites instantâneos.
@@ -88,7 +89,7 @@ Jogo mobile multiplayer local desenvolvido em **Flutter** (frontend) e **Dart** 
 
 ## 5. Estrutura de Pastas Planejada
 
-### Frontend (`game_number/lib`)
+### Frontend (`frontend/lib`)
 * `core/theme/` — Paleta das 6 cores e tema visual.
 * `core/network/` — Cliente HTTP e cliente WebSocket (configurável por IP local).
 * `core/storage/` — Persistência do `playerId` e IP do servidor.
@@ -98,7 +99,7 @@ Jogo mobile multiplayer local desenvolvido em **Flutter** (frontend) e **Dart** 
 * `features/lobby/` — Seleção de modos, convites por nick e sala de espera.
 * `features/game/` — Escolha do número secreto, turnos, histórico de dicas e resultado.
 
-### Backend (`backend_game_number`)
+### Backend (`backend`)
 * `bin/server.dart` — Servidor HTTP + WebSocket na porta `8080`.
 * `lib/models/` — Modelos compartilhados e enums.
 * `lib/services/` — `player_service.dart`, `lobby_service.dart`, `match_engine.dart`, `bot_ai.dart`.
