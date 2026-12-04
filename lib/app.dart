@@ -7,6 +7,7 @@ import 'features/auth/login_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/game/game_screen.dart';
 import 'features/home/home_splash_screen.dart';
+import 'features/home/server_wake_screen.dart';
 import 'features/lobby/lobby_screen.dart';
 import 'features/onboarding/profile_setup_screen.dart';
 import 'models/game_models.dart';
@@ -39,6 +40,26 @@ class GuessTheNumberApp extends StatelessWidget {
         ),
       ),
       navigatorObservers: [appRouteObserver],
+      // A tela de acordar o servidor fica acima do Navigator, portanto cobre
+      // qualquer rota empurrada.
+      builder: (context, child) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final waking = controller.showServerWake;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: ExcludeFocus(
+                  excluding: waking,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
+              if (waking)
+                Positioned.fill(child: ServerWakeScreen(controller: controller)),
+            ],
+          );
+        },
+      ),
       home: _RootNavigator(controller: controller),
     );
   }

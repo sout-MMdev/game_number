@@ -29,6 +29,9 @@ void main() {
 
   Future<void> setUpController({
     Duration reconnectDelay = const Duration(milliseconds: 20),
+    // O aviso tem atraso de 5 s no app; aqui os testes que não são sobre o
+    // atraso o desligam para continuarem provando o que provavam.
+    Duration reconnectBannerDelay = Duration.zero,
   }) async {
     server = await FakeWsServer.start();
     SharedPreferences.setMockInitialValues({
@@ -51,6 +54,7 @@ void main() {
       apiClient: ApiClient(host: server.host, idToken: auth.idToken, httpClient: mockHttp),
       wsClient: WsClient(idToken: auth.idToken, reconnectDelay: (_) => reconnectDelay),
       auth: auth,
+      reconnectBannerDelay: reconnectBannerDelay,
     );
     await controller.initialize();
     await waitFor(() => controller.isConnected);
@@ -148,6 +152,25 @@ void main() {
       controller.errorMessage,
       'Você abriu o jogo em outra aba ou aparelho. Esta tela foi desconectada.',
     );
+    expect(controller.showReconnecting, isFalse);
+  });
+
+  test('aviso de reconexão só aparece depois do atraso e some ao reconectar',
+      () async {
+    await setUpController(
+      reconnectDelay: const Duration(milliseconds: 500),
+      reconnectBannerDelay: const Duration(milliseconds: 200),
+    );
+    expect(controller.showReconnecting, isFalse);
+
+    await server.sockets.first.close();
+    await waitFor(() => !controller.isConnected);
+    // Queda recém-começada: ainda sem aviso.
+    expect(controller.showReconnecting, isFalse);
+    await waitFor(() => controller.showReconnecting);
+    expect(controller.isConnected, isFalse);
+
+    await waitFor(() => controller.isConnected);
     expect(controller.showReconnecting, isFalse);
   });
 

@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+
+import '../../core/state/game_controller.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_fonts.dart';
+
+/// Cobre o app enquanto o servidor publicado acorda (o plano grátis dorme
+/// depois de 15 min sem uso) e, se ele não responder, oferece "Tentar de novo".
+class ServerWakeScreen extends StatelessWidget {
+  final GameController controller;
+
+  const ServerWakeScreen({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = controller.serverWakeStatus == ServerWakeStatus.failed;
+    return Scaffold(
+      key: const ValueKey('server-wake-screen'),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  failed ? Icons.cloud_off_rounded : Icons.cloud_sync_rounded,
+                  size: 56,
+                  color: failed ? AppColors.danger : AppColors.accent,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  failed ? 'O servidor não respondeu.' : 'Acordando o servidor…',
+                  textAlign: TextAlign.center,
+                  style: AppFonts.displayStyle.copyWith(
+                    fontSize: 28,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (failed)
+                  FilledButton(
+                    key: const ValueKey('server-wake-retry'),
+                    onPressed: controller.retryServerWake,
+                    child: const Text('Tentar de novo'),
+                  )
+                else ...[
+                  const Text(
+                    'Isso pode levar até 1 min.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

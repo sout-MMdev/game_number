@@ -28,6 +28,47 @@ enum SessionState {
   ready,
 }
 
+/// Situação do servidor publicado (o Render grátis dorme e leva cerca de 1 min
+/// para acordar).
+enum ServerWakeStatus {
+  /// Ainda não verificado (ou não publicado, ou sem sessão desde a saída).
+  idle,
+
+  /// Verificando; ainda dentro do prazo curto de resposta.
+  checking,
+
+  /// Sem resposta no prazo curto: o servidor está acordando.
+  waking,
+
+  /// O servidor respondeu.
+  awake,
+
+  /// Nenhuma resposta até o prazo de desistência.
+  failed,
+}
+
+/// Prazos de acordar o servidor (injetáveis para os testes).
+class ServerWakeTimings {
+  /// Prazo da primeira resposta antes de mostrar "Acordando o servidor…".
+  final Duration quick;
+
+  /// Intervalo entre as tentativas enquanto acorda.
+  final Duration retryEvery;
+
+  /// Depois deste tempo sem resposta, desiste ("O servidor não respondeu.").
+  final Duration giveUpAfter;
+
+  /// Intervalo do sinal de vida (impede o servidor de dormir durante o uso).
+  final Duration heartbeat;
+
+  const ServerWakeTimings({
+    this.quick = const Duration(seconds: 2),
+    this.retryEvery = const Duration(seconds: 3),
+    this.giveUpAfter = const Duration(seconds: 90),
+    this.heartbeat = const Duration(minutes: 2),
+  });
+}
+
 /// Controlador central do app: gerencia perfil, conexão local, lobby e partida.
 class GameController extends ChangeNotifier {
   /// Mensagem exibida quando um comando não pôde ser enviado ao servidor.
@@ -63,6 +104,24 @@ class GameController extends ChangeNotifier {
   final WsClient _wsClient;
   final AuthService _auth;
   final AppConfig _config;
+  final ServerWakeTimings _timings;
+  final Duration _bannerDelay;
+
+  bool _disposed = false;
+
+  ServerWakeStatus _wakeStatus = ServerWakeStatus.idle;
+  Future<bool>? _wakeFuture;
+  Completer<bool>? _wakeCompleter;
+  Timer? _wakeQuickTimer;
+  Timer? _wakeRetryTimer;
+  Timer? _wakeGiveUpTimer;
+  int _wakeRun = 0;
+
+  Timer? _heartbeatTimer;
+
+  /// A conexão já ficou caída por [_bannerDelay] seguidos.
+  bool _reconnectBannerOn = false;
+  Timer? _reconnectBannerTimer;
 
   StreamSubscription<WsEvent>? _wsSub;
 
@@ -96,7 +155,11 @@ class GameController extends ChangeNotifier {
     required WsClient wsClient,
     required AuthService auth,
     AppConfig config = const AppConfig(),
+    ServerWakeTimings wakeTimings = const ServerWakeTimings(),
+    Duration reconnectBannerDelay = const Duration(seconds: 5),
   }) : _config = config,
+       _timings = wakeTimings,
+       _bannerDelay = reconnectBannerDelay,
        _storage = storage,
        _apiClient = apiClient,
        _wsClient = wsClient,
@@ -126,8 +189,20 @@ class GameController extends ChangeNotifier {
   GuessRecord? get lastGuessRecord => _lastGuessRecord;
   bool get isConnected => _isConnected;
 
-  /// Se a faixa "Reconectando…" deve aparecer.
-  bool get showReconnecting => !_isConnected && !_connectionReplaced;
+  /// Se a faixa "Reconectando…" deve aparecer: só depois de
+  /// `reconnectBannerDelay` seguidos sem conexão (quedas curtas passam
+  /// despercebidas). Ao reconectar, some na hora.
+  bool get showReconnecting =>
+      _reconnectBannerOn && !_isConnected && !_connectionReplaced;
+
+  ServerWakeStatus get serverWakeStatus => _wakeStatus;
+
+  /// A tela "Acordando o servidor…" deve cobrir o app.
+  bool get showServerWake =>
+      isPublished &&
+      isSignedIn &&
+      (_wakeStatus == ServerWakeStatus.waking ||
+          _wakeStatus == ServerWakeStatus.failed);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   String? get infoMessage => _infoMessage;
@@ -141,6 +216,8 @@ class GameController extends ChangeNotifier {
     _apiClient.updateHost(serverHost);
 
     _wsSub = _wsClient.events.listen(_handleWsEvent);
+    // Publicado: já começa a acordar o servidor, sem esperar o login.
+    if (isPublished) unawaited(ensureServerAwake());
     await _auth.ready();
     if (isSignedIn) await _loadSession();
     notifyListeners();
@@ -155,6 +232,16 @@ class GameController extends ChangeNotifier {
   /// mensagem em [errorMessage].
   Future<bool> _loadSession() async {
     final generation = _sessionGeneration;
+    if (isPublished) {
+      final awake = await ensureServerAwake();
+      if (_disposed || generation != _sessionGeneration) return false;
+      if (!awake) {
+        // O motivo fica no estado `failed` (a tela de acordar explica).
+        _sessionLoaded = false;
+        notifyListeners();
+        return false;
+      }
+    }
     try {
       var profile = await _apiClient.getMyProfile();
       if (generation != _sessionGeneration) return false;
@@ -268,6 +355,7 @@ class GameController extends ChangeNotifier {
     _sessionGeneration++;
     _sessionLoaded = false;
     _isLoading = false;
+    _cancelWake();
     // Desconectar é obrigatório: a próxima conta precisa de uma conexão nova,
     // autenticada com o token dela.
     await _wsClient.disconnect();
@@ -345,6 +433,130 @@ class GameController extends ChangeNotifier {
   }
 
   Future<bool> checkServerHealth() => _apiClient.checkHealth();
+
+  /// Garante que o servidor publicado está respondendo. Um único Future
+  /// enquanto estiver em curso. Não publicado: devolve true sem fazer nada.
+  Future<bool> ensureServerAwake() {
+    if (!isPublished) return Future.value(true);
+    return _wakeFuture ??= _startWake(ServerWakeStatus.checking);
+  }
+
+  /// "Tentar de novo": volta a acordar o servidor; se der certo e houver
+  /// sessão, carrega o perfil.
+  Future<void> retryServerWake() async {
+    if (!isPublished || _wakeFuture != null) return;
+    if (_wakeStatus != ServerWakeStatus.failed) return;
+    final generation = _sessionGeneration;
+    final awake = await (_wakeFuture = _startWake(ServerWakeStatus.waking));
+    if (_disposed || generation != _sessionGeneration) return;
+    if (awake && isSignedIn) await reloadSession();
+  }
+
+  Future<bool> _startWake(ServerWakeStatus initial) {
+    final run = ++_wakeRun;
+    final completer = Completer<bool>();
+    _wakeCompleter = completer;
+    var attempting = false;
+
+    bool current() => !_disposed && run == _wakeRun;
+
+    void finish(bool ok) {
+      if (!current()) return;
+      _cancelWakeTimers();
+      _wakeFuture = null;
+      _wakeCompleter = null;
+      _wakeStatus = ok ? ServerWakeStatus.awake : ServerWakeStatus.failed;
+      completer.complete(ok);
+      notifyListeners();
+    }
+
+    Future<void> attempt() async {
+      if (attempting) return;
+      attempting = true;
+      try {
+        final ok = await _apiClient.checkHealth();
+        if (ok) finish(true);
+      } finally {
+        attempting = false;
+      }
+    }
+
+    _wakeStatus = initial;
+    _wakeQuickTimer = Timer(_timings.quick, () {
+      if (!current() || _wakeStatus == ServerWakeStatus.waking) return;
+      _wakeStatus = ServerWakeStatus.waking;
+      notifyListeners();
+    });
+    _wakeRetryTimer = Timer.periodic(_timings.retryEvery, (_) {
+      if (current()) unawaited(attempt());
+    });
+    // Prazo próprio: uma tentativa lenta não atrasa a desistência.
+    _wakeGiveUpTimer = Timer(_timings.giveUpAfter, () => finish(false));
+    notifyListeners();
+    unawaited(attempt());
+    return completer.future;
+  }
+
+  void _cancelWakeTimers() {
+    _wakeQuickTimer?.cancel();
+    _wakeRetryTimer?.cancel();
+    _wakeGiveUpTimer?.cancel();
+    _wakeQuickTimer = _wakeRetryTimer = _wakeGiveUpTimer = null;
+  }
+
+  /// Interrompe o acordar em curso (saída da conta ou descarte).
+  void _cancelWake() {
+    _wakeRun++;
+    _cancelWakeTimers();
+    final completer = _wakeCompleter;
+    _wakeCompleter = null;
+    _wakeFuture = null;
+    _wakeStatus = ServerWakeStatus.idle;
+    if (completer != null && !completer.isCompleted) completer.complete(false);
+  }
+
+  /// Sinal de vida: enquanto houver sessão carregada (publicado), pede
+  /// `/health` de tempos em tempos para o servidor não dormir.
+  void _syncHeartbeat() {
+    final wanted = isPublished && isSignedIn && _sessionLoaded;
+    if (!wanted) {
+      _heartbeatTimer?.cancel();
+      _heartbeatTimer = null;
+    } else {
+      _heartbeatTimer ??= Timer.periodic(_timings.heartbeat, (_) {
+        unawaited(_apiClient.checkHealth());
+      });
+    }
+  }
+
+  /// Liga o relógio do aviso de reconexão quando a conexão cai.
+  void _syncReconnectBanner() {
+    final lost = isSignedIn && !_isConnected && !_connectionReplaced;
+    if (!lost) {
+      _reconnectBannerTimer?.cancel();
+      _reconnectBannerTimer = null;
+      _reconnectBannerOn = false;
+    } else if (!_reconnectBannerOn && _reconnectBannerTimer == null) {
+      if (_bannerDelay <= Duration.zero) {
+        _reconnectBannerOn = true;
+      } else {
+        _reconnectBannerTimer = Timer(_bannerDelay, () {
+          _reconnectBannerTimer = null;
+          if (_disposed) return;
+          _reconnectBannerOn = true;
+          notifyListeners();
+        });
+      }
+    }
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    _syncHeartbeat();
+    _syncReconnectBanner();
+    super.notifyListeners();
+  }
 
   /// Cria ou edita o perfil. Antes de criar o primeiro, tenta recuperar o
   /// perfil antigo do aparelho: criar outro deixaria o antigo preso (o
@@ -712,6 +924,12 @@ class GameController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _cancelWake();
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    _reconnectBannerTimer?.cancel();
+    _reconnectBannerTimer = null;
+    _disposed = true;
     _wsSub?.cancel();
     _wsClient.dispose();
     super.dispose();
