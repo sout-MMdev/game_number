@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import 'app_palette.dart';
 
 /// Fontes do jogo. A Lilita One (Google Fonts) vai nos títulos e botões; os
 /// textos comuns continuam na fonte padrão, que é mais fácil de ler.
@@ -18,6 +18,12 @@ class AppFonts {
 
   /// Aplica a fonte dos títulos e botões ao tema do app.
   static ThemeData applyTo(ThemeData theme) {
+    // Cor do texto vem da paleta do tema (com recuo pelo brightness).
+    final textPrimary = (theme.extension<AppPalette>() ??
+            (theme.brightness == Brightness.light
+                ? AppPalette.light
+                : AppPalette.dark))
+        .textPrimary;
     final buttonText = WidgetStatePropertyAll(
       displayStyle.copyWith(fontSize: 16),
     );
@@ -25,13 +31,13 @@ class AppFonts {
       appBarTheme: theme.appBarTheme.copyWith(
         titleTextStyle: displayStyle.copyWith(
           fontSize: 22,
-          color: AppColors.textPrimary,
+          color: textPrimary,
         ),
       ),
       dialogTheme: theme.dialogTheme.copyWith(
         titleTextStyle: displayStyle.copyWith(
           fontSize: 22,
-          color: AppColors.textPrimary,
+          color: textPrimary,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 
 import '../../models/game_models.dart';
 import '../auth/auth_service.dart';
@@ -163,7 +164,22 @@ class GameController extends ChangeNotifier {
        _storage = storage,
        _apiClient = apiClient,
        _wsClient = wsClient,
-       _auth = auth;
+       _auth = auth,
+       _themeMode = ValueNotifier(storage.themeMode);
+
+  /// Tema escolhido (Sistema/Claro/Escuro); o app escuta o notifier para
+  /// trocar o tema sem recriar o `MaterialApp`.
+  final ValueNotifier<ThemeMode> _themeMode;
+
+  ThemeMode get themeMode => _themeMode.value;
+  ValueListenable<ThemeMode> get themeModeListenable => _themeMode;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (mode == _themeMode.value) return;
+    _themeMode.value = mode;
+    notifyListeners();
+    await _storage.setThemeMode(mode);
+  }
 
   bool get isSignedIn => _auth.currentUser != null;
 
@@ -945,6 +961,7 @@ class GameController extends ChangeNotifier {
     _reconnectBannerTimer?.cancel();
     _reconnectBannerTimer = null;
     _disposed = true;
+    _themeMode.dispose();
     _wsSub?.cancel();
     _wsClient.dispose();
     super.dispose();

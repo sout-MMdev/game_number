@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'core/state/game_controller.dart';
-import 'core/theme/app_colors.dart';
-import 'core/theme/app_fonts.dart';
+import 'core/theme/app_palette.dart';
+import 'core/theme/app_theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/game/game_screen.dart';
@@ -23,22 +23,19 @@ class GuessTheNumberApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: controller.themeModeListenable,
+      builder: (context, mode, _) => _buildApp(mode),
+    );
+  }
+
+  Widget _buildApp(ThemeMode mode) {
     return MaterialApp(
       title: 'Guess the number',
       debugShowCheckedModeBanner: false,
-      theme: AppFonts.applyTo(
-        ThemeData.dark().copyWith(
-          scaffoldBackgroundColor: AppColors.background,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: AppColors.accent,
-            brightness: Brightness.dark,
-          ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: AppColors.background,
-            elevation: 0,
-          ),
-        ),
-      ),
+      theme: buildAppTheme(AppPalette.light, Brightness.light),
+      darkTheme: buildAppTheme(AppPalette.dark, Brightness.dark),
+      themeMode: mode,
       navigatorObservers: [appRouteObserver],
       // A tela de acordar o servidor fica acima do Navigator, portanto cobre
       // qualquer rota empurrada.

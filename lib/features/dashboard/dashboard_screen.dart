@@ -227,6 +227,24 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
             title: const Text('Meu Painel'),
             automaticallyImplyLeading: false,
             actions: [
+              PopupMenuButton<ThemeMode>(
+                key: const Key('dashboard-theme'),
+                tooltip: 'Tema',
+                icon: const Icon(Icons.brightness_6_rounded),
+                onSelected: widget.controller.setThemeMode,
+                itemBuilder: (_) => [
+                  for (final (mode, label) in const [
+                    (ThemeMode.system, 'Sistema'),
+                    (ThemeMode.light, 'Claro'),
+                    (ThemeMode.dark, 'Escuro'),
+                  ])
+                    CheckedPopupMenuItem<ThemeMode>(
+                      value: mode,
+                      checked: widget.controller.themeMode == mode,
+                      child: Text(label),
+                    ),
+                ],
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: Row(
@@ -320,10 +338,13 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                                         ),
                                       ),
                                       const SizedBox(width: 6),
-                                      Text(
-                                        'Cor ${profile.color.labelPt}',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
+                                      Flexible(
+                                        child: Text(
+                                          'Cor ${profile.color.labelPt}',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -395,14 +416,18 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const Spacer(),
-                                Text(
-                                  progress.isMaxLevel
-                                      ? 'NÍVEL MÁXIMO'
-                                      : '${progress.xpInCurrentLevel} / ${progress.xpRequiredForNextLevel} XP',
-                                  style: const TextStyle(
-                                    color: AppColors.gold,
-                                    fontWeight: FontWeight.w700,
+                                Expanded(
+                                  child: Text(
+                                    progress.isMaxLevel
+                                        ? 'NÍVEL MÁXIMO'
+                                        : '${progress.xpInCurrentLevel} / ${progress.xpRequiredForNextLevel} XP',
+                                    textAlign: TextAlign.end,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.gold,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
