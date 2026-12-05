@@ -11,6 +11,8 @@ class LocalStorage {
   static const _keyLastNick = 'rn_last_nick';
   static const _keyLastColor = 'rn_last_color';
   static const _keyThemeMode = 'rn_theme_mode';
+  static const _keyMusicOn = 'rn_music_on';
+  static const _keySfxOn = 'rn_sfx_on';
 
   static String get defaultServerHost {
     if (kIsWeb && Uri.base.host.isNotEmpty) {
@@ -98,4 +100,14 @@ class LocalStorage {
 
   Future<void> setThemeMode(ThemeMode mode) =>
       _prefs.setString(_keyThemeMode, mode.name);
+
+  /// Música de fundo ligada; ausente vale true.
+  bool get musicOn => _prefs.getBool(_keyMusicOn) ?? true;
+
+  Future<void> setMusicOn(bool value) => _prefs.setBool(_keyMusicOn, value);
+
+  /// Efeitos sonoros ligados; ausente vale true.
+  bool get sfxOn => _prefs.getBool(_keySfxOn) ?? true;
+
+  Future<void> setSfxOn(bool value) => _prefs.setBool(_keySfxOn, value);
 }

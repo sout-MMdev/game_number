@@ -1,0 +1,182 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:guess_the_number/core/audio/audio_service.dart';
+import 'package:guess_the_number/core/storage/local_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_audio_backend.dart';
+
+/// Random que sempre devolve o mesmo índice.
+class _RandomFixo implements Random {
+  _RandomFixo(this.valor);
+  final int valor;
+  @override
+  int nextInt(int max) => valor;
+  @override
+  bool nextBool() => false;
+  @override
+  double nextDouble() => 0;
+}
+
+String _loop(String asset) => 'loop:$asset@0.35';
+
+void main() {
+  late FakeAudioBackend backend;
+
+  Future<AudioService> criar({
+    Map<String, Object> prefs = const {},
+    int sorteio = 0,
+  }) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    final storage = await LocalStorage.init();
+    return AudioService(
+      backend: backend,
+      storage: storage,
+      random: _RandomFixo(sorteio),
+    );
+  }
+
+  setUp(() => backend = FakeAudioBackend());
+
+  test('menu toca a faixa do menu em laço com volume 0,35', () async {
+    final s = await criar();
+    await s.playMenuMusic();
+    expect(backend.calls, [_loop(AudioService.menuTrack)]);
+    expect(s.currentTrack, AudioService.menuTrack);
+  });
+
+  test('pedir o menu de novo não reinicia', () async {
+    final s = await criar();
+    await s.playMenuMusic();
+    await s.playMenuMusic();
+    expect(backend.calls, hasLength(1));
+  });
+
+  test('partidas seguidas avançam o rodízio a partir do sorteio', () async {
+    final s = await criar(sorteio: 1);
+    final t = AudioService.matchTracks;
+    await s.playMatchMusic('a');
+    await s.playMatchMusic('b');
+    await s.playMatchMusic('c');
+    await s.playMatchMusic('d');
+    expect(backend.calls, [
+      _loop(t[1]),
+      _loop(t[2]),
+      _loop(t[0]),
+      _loop(t[1]),
+    ]);
+  });
+
+  test('mesma partida não troca a faixa', () async {
+    final s = await criar();
+    await s.playMatchMusic('a');
+    await s.playMatchMusic('a');
+    expect(backend.calls, hasLength(1));
+    expect(s.currentTrack, AudioService.matchTracks[0]);
+  });
+
+  test('efeito toca com volume 0,8 e não toca com efeitos desligados',
+      () async {
+    final s = await criar();
+    await s.playSfx(Sfx.clique);
+    expect(backend.calls, ['sfx:${AudioService.sfxAsset(Sfx.clique)}@0.8']);
+    await s.setSfxOn(false);
+    await s.playSfx(Sfx.vitoria);
+    expect(backend.calls, hasLength(1));
+    expect(s.sfxOn, isFalse);
+  });
+
+  test(
+      'música desligada não toca, grava rn_music_on=false e religar toca a faixa da cena',
+      () async {
+    final s = await criar();
+    await s.playMenuMusic();
+    backend.calls.clear();
+    await s.setMusicOn(false);
+    expect(backend.calls, ['stop']);
+    expect((await SharedPreferences.getInstance()).getBool('rn_music_on'),
+        isFalse);
+    await s.playMatchMusic('a');
+    expect(backend.calls, ['stop']);
+    expect(s.currentTrack, AudioService.matchTracks[0]);
+    await s.setMusicOn(true);
+    expect(backend.calls.last, _loop(AudioService.matchTracks[0]));
+  });
+
+  test('falha no playLoop deixa pendente e unlock toca', () async {
+    final s = await criar();
+    backend.falhaNoPlayLoop = true;
+    await s.playMenuMusic();
+    expect(backend.calls, isEmpty);
+    backend.falhaNoPlayLoop = false;
+    await s.unlock();
+    expect(backend.calls, [_loop(AudioService.menuTrack)]);
+    await s.unlock();
+    expect(backend.calls, hasLength(1));
+  });
+
+  test('unlock sem pendência não chama o backend', () async {
+    final s = await criar();
+    await s.unlock();
+    await s.playMenuMusic();
+    backend.calls.clear();
+    await s.unlock();
+    expect(backend.calls, isEmpty);
+  });
+
+  test('falha no playSfx não escapa', () async {
+    final s = await criar();
+    backend.falhaNoPlaySfx = true;
+    await s.playSfx(Sfx.derrota);
+    expect(backend.calls, isEmpty);
+  });
+
+  test('falhas nos demais métodos do backend não escapam', () async {
+    final s = await criar();
+    await s.playMenuMusic();
+    backend.falhaNosDemais = true;
+    await s.pauseForBackground();
+    await s.resumeFromBackground();
+    await s.setMusicOn(false);
+    await s.stopMusic();
+  });
+
+  test(
+      'segundo plano pausa e retoma; não retoma se a música foi desligada no meio',
+      () async {
+    final s = await criar();
+    await s.playMenuMusic();
+    backend.calls.clear();
+    await s.pauseForBackground();
+    await s.resumeFromBackground();
+    expect(backend.calls, ['pause', 'resume']);
+
+    backend.calls.clear();
+    await s.pauseForBackground();
+    await s.setMusicOn(false);
+    backend.calls.clear();
+    await s.resumeFromBackground();
+    expect(backend.calls, isEmpty);
+  });
+
+  test('preferências salvas são lidas ao criar o serviço', () async {
+    final s = await criar(prefs: {'rn_music_on': false, 'rn_sfx_on': false});
+    expect(s.musicOn, isFalse);
+    expect(s.sfxOn, isFalse);
+    await s.playMenuMusic();
+    await s.playSfx(Sfx.inicio);
+    expect(backend.calls, isEmpty);
+  });
+
+  test('serviço silencioso não lança', () async {
+    final s = AudioService.silent();
+    await s.playMenuMusic();
+    await s.playMatchMusic('a');
+    await s.playSfx(Sfx.clique);
+    await s.unlock();
+    await s.pauseForBackground();
+    await s.resumeFromBackground();
+    await s.stopMusic();
+  });
+}
