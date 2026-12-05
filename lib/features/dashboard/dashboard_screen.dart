@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/sound_menu_button.dart';
+import '../../core/audio/audio_scope.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
@@ -249,6 +251,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                     ),
                 ],
               ),
+              const SoundMenuButton(key: Key('dashboard-sound')),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: Row(
@@ -489,7 +492,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                         subtitle: 'Enfrente o Bot Random e treine sua estratégia.',
                         riveAsset: GameAssets.duoButton,
                         accentColor: context.palette.accent,
-                        onTap: widget.onStartSinglePlayer,
+                        onTap: comClique(context, widget.onStartSinglePlayer)!,
                       ),
                       const SizedBox(height: 12),
                       _ModeCard(
@@ -498,7 +501,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                             'Convide seus amigos pelo nick na mesma rede Wi-Fi.',
                         riveAsset: GameAssets.shineButton,
                         accentColor: context.palette.gold,
-                        onTap: widget.onStartMultiplayer,
+                        onTap: comClique(context, widget.onStartMultiplayer)!,
                       ),
                     ],
                   ),

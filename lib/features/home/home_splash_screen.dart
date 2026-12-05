@@ -2,6 +2,7 @@ import 'package:dotlottie_loader/dotlottie_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
+import '../../core/audio/audio_scope.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
@@ -169,7 +170,7 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                         width: double.infinity,
                         height: 54,
                         child: FilledButton.icon(
-                          onPressed: widget.onContinue,
+                          onPressed: comClique(context, widget.onContinue),
                           icon: const Icon(Icons.play_arrow_rounded, size: 28),
                           label: const Text(
                             'ENTRAR NO JOGO',

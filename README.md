@@ -192,4 +192,11 @@ O `firebase.json` é local (está no `.gitignore`). Acrescente nele esta seção
 }
 ```
 
-Depois: `firebase deploy --only hosting`.
+Depois: `firebase deploy --only hosting:guess-the-number`.
+
+## Sons e músicas
+
+- **Músicas:** os arquivos `.mp3` não vão para o git. Coloque-os em `src/audio/musica/` com os nomes exatos listados em `src/audio/musica/LEIA-ME.md`. Sem eles o jogo funciona, só que sem música.
+- **Efeitos:** os `.wav` em `src/audio/efeitos/` são gerados por código. Para refazê-los, rode `dart run tool/gerar_sons.dart`.
+- **Botão de som:** na barra do painel, da sala e da partida, o ícone de volume abre um menu com "Música" e "Efeitos", que ligam e desligam cada um (a escolha fica salva no aparelho).
+- **Publicar:** `firebase deploy --only hosting:guess-the-number` (o id do projeto fica em `<id-do-projeto>`, no `firebase.json` e no `.firebaserc` locais).

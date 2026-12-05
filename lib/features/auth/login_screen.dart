@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/audio/audio_scope.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
@@ -178,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
             height: 52,
             child: FilledButton(
               key: const Key('login-submit'),
-              onPressed: busy ? null : _submit,
+              onPressed: comClique(context, busy ? null : _submit),
               child: busy
                   ? const SizedBox(
                       width: 22,
@@ -199,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
             height: 48,
             child: OutlinedButton.icon(
               key: const Key('login-google'),
-              onPressed: busy ? null : _google,
+              onPressed: comClique(context, busy ? null : _google),
               icon: const Icon(Icons.account_circle_rounded),
               label: const Text('Entrar com Google'),
             ),

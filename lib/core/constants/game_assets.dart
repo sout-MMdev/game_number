@@ -3,6 +3,8 @@ class GameAssets {
   static const String homeCoverLottie =
       'src/img/homeScreen/imgLotti/game_asset.lottie';
 
+  static const String trophyLottie = 'src/img/trophy.lottie';
+
   static const String candyProgress = 'src/img/candy-progress.riv';
   static const String coin = 'src/img/coin.riv';
   static const String confettiRain = 'src/img/confetti-rain.riv';

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/sound_menu_button.dart';
+import '../../core/audio/audio_scope.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
@@ -154,6 +156,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
               bottom: ReconnectingBanner(
                 visible: widget.controller.showReconnecting,
               ),
+              actions: const [SoundMenuButton(key: Key('lobby-sound'))],
             ),
             body: SafeArea(
               child: SingleChildScrollView(
@@ -268,9 +271,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
                           SizedBox(
                             height: 54,
                             child: FilledButton.icon(
-                              onPressed: widget.controller.isLoading
-                                  ? null
-                                  : _startSingle,
+                              onPressed: comClique(
+                                context,
+                                widget.controller.isLoading
+                                    ? null
+                                    : _startSingle,
+                              ),
                               icon: const Icon(Icons.smart_toy_rounded),
                               label: const Text(
                                 'JOGAR CONTRA O BOT',
@@ -397,7 +403,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                       ),
                                       const SizedBox(width: 8),
                                       FilledButton(
-                                        onPressed: () {
+                                        onPressed: comClique(context, () {
                                           final nick = _inviteNickController
                                               .text
                                               .trim();
@@ -405,7 +411,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                             widget.controller
                                                 .invitePlayerByNick(nick);
                                           }
-                                        },
+                                        }),
                                         child: const Text('Convidar'),
                                       ),
                                     ],
@@ -453,9 +459,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             SizedBox(
                               height: 54,
                               child: FilledButton.icon(
-                                onPressed: lobby.players.length >= 2
-                                    ? widget.controller.startMultiplayerMatch
-                                    : null,
+                                onPressed: comClique(
+                                  context,
+                                  lobby.players.length >= 2
+                                      ? widget.controller.startMultiplayerMatch
+                                      : null,
+                                ),
                                 icon: const Icon(Icons.play_arrow_rounded),
                                 label: Text(
                                   lobby.players.length >= 2

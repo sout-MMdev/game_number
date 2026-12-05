@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
+import '../../core/widgets/safe_rive_asset.dart';
 
 /// Cobre o app enquanto o servidor publicado acorda (o plano grátis dorme
 /// depois de 15 min sem uso) e, se ele não responder, oferece "Tentar de novo".
@@ -55,13 +57,10 @@ class ServerWakeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: context.palette.accent,
-                    ),
+                  const SizedBox(
+                    height: 72,
+                    key: Key('wake-spinner'),
+                    child: SafeRiveAsset(assetPath: GameAssets.sparkSpinner),
                   ),
                 ],
               ],

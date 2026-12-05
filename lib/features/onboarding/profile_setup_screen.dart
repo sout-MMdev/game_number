@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/audio/audio_scope.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
@@ -215,8 +216,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       SizedBox(
                         height: 52,
                         child: FilledButton(
-                          onPressed:
-                              widget.controller.isLoading ? null : _submit,
+                          onPressed: comClique(
+                            context,
+                            widget.controller.isLoading ? null : _submit,
+                          ),
                           child: widget.controller.isLoading
                               ? const SizedBox(
                                   width: 22,

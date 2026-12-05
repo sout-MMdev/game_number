@@ -1,6 +1,11 @@
+import 'package:dotlottie_loader/dotlottie_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lottie/lottie.dart';
 
+import '../../core/widgets/sound_menu_button.dart';
+import '../../core/audio/audio_scope.dart';
+import '../../core/audio/audio_service.dart';
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
@@ -265,6 +270,7 @@ class _GameScreenState extends State<GameScreen> {
         title: Text('Faixa: 1 - ${match.maxRange}'),
         automaticallyImplyLeading: false,
         bottom: ReconnectingBanner(visible: widget.controller.showReconnecting),
+        actions: const [SoundMenuButton(key: Key('game-sound'))],
       ),
       body: SafeArea(
         child: Center(
@@ -322,7 +328,7 @@ class _GameScreenState extends State<GameScreen> {
                     SizedBox(
                       height: 52,
                       child: FilledButton(
-                        onPressed: () => _submitSecret(match),
+                        onPressed: comClique(context, () => _submitSecret(match)),
                         child: const Text('CONFIRMAR NÚMERO SECRETO'),
                       ),
                     ),
@@ -395,6 +401,7 @@ class _GameScreenState extends State<GameScreen> {
         automaticallyImplyLeading: false,
         bottom: ReconnectingBanner(visible: widget.controller.showReconnecting),
         actions: [
+          const SoundMenuButton(key: Key('game-sound')),
           if (me.secretNumber != null)
             Padding(
               padding: const EdgeInsets.only(right: 14),
@@ -547,8 +554,10 @@ class _GameScreenState extends State<GameScreen> {
                           !match.cardUsedThisTurn &&
                           match.pendingPrompt == null &&
                           match.shieldDuel == null,
-                      onUse: (card) =>
-                          _onUseCard(match, me, aliveOpponents, card),
+                      onUse: (card) {
+                        AudioScope.of(context).playSfx(Sfx.clique);
+                        _onUseCard(match, me, aliveOpponents, card);
+                      },
                       onInfo: _onCardInfo,
                     ),
                   ),
@@ -665,10 +674,13 @@ class _GameScreenState extends State<GameScreen> {
                                       SizedBox(
                                         height: 48,
                                         child: FilledButton(
-                                          onPressed: () => _submitGuess(
-                                            match,
-                                            aliveOpponents,
-                                            lightning: true,
+                                          onPressed: comClique(
+                                            context,
+                                            () => _submitGuess(
+                                              match,
+                                              aliveOpponents,
+                                              lightning: true,
+                                            ),
                                           ),
                                           child: const Text('CHUTAR ⚡'),
                                         ),
@@ -702,9 +714,12 @@ class _GameScreenState extends State<GameScreen> {
                                           SizedBox(
                                             height: 48,
                                             child: FilledButton(
-                                              onPressed: () => _submitGuess(
-                                                match,
-                                                aliveOpponents,
+                                              onPressed: comClique(
+                                                context,
+                                                () => _submitGuess(
+                                                  match,
+                                                  aliveOpponents,
+                                                ),
                                               ),
                                               child: const Text('CHUTAR'),
                                             ),
@@ -858,10 +873,17 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                         const SizedBox(height: 12),
                       ] else ...[
-                        const SizedBox(
-                          height: 86,
-                          child: SafeRiveAsset(assetPath: GameAssets.coin),
-                        ),
+                        if (iWon)
+                          const SizedBox(
+                            height: 120,
+                            key: Key('fim-trofeu'),
+                            child: _Trofeu(),
+                          )
+                        else
+                          const SizedBox(
+                            height: 86,
+                            child: SafeRiveAsset(assetPath: GameAssets.coin),
+                          ),
                       ],
                       Text(
                         iWon ? 'VITÓRIA!' : '${winner.nick} Venceu!',
@@ -958,10 +980,10 @@ class _GameScreenState extends State<GameScreen> {
                       SizedBox(
                         height: 54,
                         child: FilledButton(
-                          onPressed: () {
+                          onPressed: comClique(context, () {
                             widget.controller.exitFinishedMatch();
                             widget.onExitToDashboard();
-                          },
+                          }),
                           child: const Text(
                             'VOLTAR AO PAINEL',
                             style: TextStyle(fontSize: 15),
@@ -1135,6 +1157,30 @@ class _HistoryTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Troféu da vitória (dotLottie); se falhar ao carregar, cai na moeda.
+class _Trofeu extends StatelessWidget {
+  const _Trofeu();
+
+  @override
+  Widget build(BuildContext context) {
+    const moeda = SafeRiveAsset(assetPath: GameAssets.coin);
+    return DotLottieLoader.fromAsset(
+      GameAssets.trophyLottie,
+      frameBuilder: (context, dotlottie) {
+        if (dotlottie != null && dotlottie.animations.isNotEmpty) {
+          return Lottie.memory(
+            dotlottie.animations.values.first,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stack) => moeda,
+          );
+        }
+        return moeda;
+      },
+      errorBuilder: (context, error, stack) => moeda,
     );
   }
 }

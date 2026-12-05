@@ -175,7 +175,7 @@ void main() {
     expect(find.byKey(const ValueKey('server-wake-screen')), findsOneWidget);
     expect(find.text(wakingText), findsOneWidget);
     expect(find.text('Isso pode levar até 1 min.'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const Key('wake-spinner')), findsOneWidget);
     // Por cima da rota empurrada: ela não recebe toques.
     expect(find.text('ROTA EMPURRADA').hitTestable(), findsNothing);
 
