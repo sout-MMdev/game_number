@@ -167,4 +167,11 @@ void main() {
     final light = buildAppTheme(AppPalette.light, Brightness.light);
     expect(light.appBarTheme.titleTextStyle!.color, const Color(0xFF141A2E));
   });
+
+  test('barra do tema escuro igual à de antes (sem foregroundColor)', () {
+    final dark = buildAppTheme(AppPalette.dark, Brightness.dark);
+    expect(dark.appBarTheme.foregroundColor, isNull);
+    expect(dark.appBarTheme.backgroundColor, const Color(0xFF0F1322));
+    expect(dark.appBarTheme.elevation, 0);
+  });
 }

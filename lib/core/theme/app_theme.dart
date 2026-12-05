@@ -18,7 +18,6 @@ ThemeData buildAppTheme(AppPalette palette, Brightness brightness) {
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: palette.background,
-        foregroundColor: palette.textPrimary,
         elevation: 0,
       ),
       extensions: [palette],
