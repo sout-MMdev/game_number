@@ -34,7 +34,7 @@
 - **Endereços**
   - Site: `guess-the-number.web.app`.
   - Servidor: `https://guess-the-number-server-ba0m.onrender.com`.
-  - Nunca `guess-the-number-server.onrender.com` (sem sufixo), que é de outra pessoa.
+  - Nunca o endereço do Render sem o sufixo `-ba0m`, que é de outra pessoa.
 - **Paleta:** escuro `background` `#0F1322`, `accent` `#4CC9F0`, `gold` `#FFC857`; claro `background` `#F2F4FA`.
 
 ## Review Focus
