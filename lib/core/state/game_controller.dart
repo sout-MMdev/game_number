@@ -191,6 +191,7 @@ class GameController extends ChangeNotifier {
 
   /// Uid da conta logada; `''` sem login.
   String get playerId => _auth.currentUser?.uid ?? '';
+
   /// Endereço em uso: o fixo da publicação, ou o salvo no aparelho (local).
   String get serverHost => _config.serverUrl ?? _storage.serverHost;
 
@@ -235,6 +236,7 @@ class GameController extends ChangeNotifier {
     // Publicado: já começa a acordar o servidor, sem esperar o login.
     if (isPublished) unawaited(ensureServerAwake());
     await _auth.ready();
+    _errorMessage = _auth.takeRedirectError() ?? _errorMessage;
     if (isSignedIn) {
       if (isPublished) {
         // Sem esperar: o servidor pode levar até 1 min para acordar e o main()

@@ -69,5 +69,10 @@ abstract interface class AuthService {
   Future<void> sendPasswordReset(String email);
 
   Future<void> signInWithGoogle();
+
+  /// Erro do login por redirecionamento (a página recarregou ao voltar do
+  /// Google). Devolve a mensagem uma única vez e limpa; null se não houve.
+  String? takeRedirectError();
+
   Future<void> signOut();
 }

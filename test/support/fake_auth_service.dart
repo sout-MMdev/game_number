@@ -9,6 +9,10 @@ class FakeAuthService implements AuthService {
   /// entrada ou de "Esqueci minha senha" (e limpo depois).
   Object? nextError;
 
+  /// Erro do login por redirecionamento, devolvido uma vez por
+  /// [takeRedirectError].
+  String? redirectError;
+
   /// Quantas vezes [idToken] foi chamado.
   int idTokenCalls = 0;
 
@@ -53,6 +57,13 @@ class FakeAuthService implements AuthService {
   Future<void> signInWithGoogle() async {
     _failIfRequested();
     signedInAs('google-user');
+  }
+
+  @override
+  String? takeRedirectError() {
+    final erro = redirectError;
+    redirectError = null;
+    return erro;
   }
 
   @override

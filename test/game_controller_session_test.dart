@@ -66,13 +66,14 @@ void main() {
     String? migrate,
     String? signedUid,
     int? meFailStatus,
+    String? redirectError,
   }) async {
     server = await FakeWsServer.start();
     SharedPreferences.setMockInitialValues({
       'rn_server_host': server.host,
       ...prefs,
     });
-    auth = FakeAuthService();
+    auth = FakeAuthService()..redirectError = redirectError;
     if (signedUid != null) auth.signedInAs(signedUid);
     requests = [];
     served = {...profiles};
@@ -352,6 +353,12 @@ void main() {
     await controller.sendPasswordReset('  ');
     expect(controller.infoMessage, isNull);
     expect(controller.errorMessage, 'Preencha o e-mail e a senha.');
+  });
+
+  test('erro do login por redirecionamento aparece ao iniciar', () async {
+    await setUp0(redirectError: 'Erro X');
+
+    expect(controller.errorMessage, 'Erro X');
   });
 
   test('cancelar o Google não mostra erro', () async {

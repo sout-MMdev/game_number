@@ -7,9 +7,11 @@ import 'core/audio/audio_service.dart';
 import 'core/audio/audioplayers_backend.dart';
 import 'core/audio/music_director.dart';
 import 'core/config/app_config.dart';
+import 'core/auth/auth_domain.dart';
 import 'core/auth/emulator_firebase_options.dart';
 import 'core/auth/firebase_auth_service.dart';
 import 'core/network/api_client.dart';
+import 'core/platform/navegador.dart';
 import 'core/network/ws_client.dart';
 import 'core/state/game_controller.dart';
 import 'core/storage/local_storage.dart';
@@ -20,12 +22,18 @@ Future<void> main() async {
 
   // Com --dart-define=USE_AUTH_EMULATOR=true usa o projeto de demonstração
   // (o servidor em modo emulador confere esse projeto no token).
+  final navegador = navegadorDoSistema();
   await Firebase.initializeApp(
     options: const bool.fromEnvironment('USE_AUTH_EMULATOR')
         ? emulatorFirebaseOptions
-        : DefaultFirebaseOptions.currentPlatform,
+        : opcoesParaOSite(
+            DefaultFirebaseOptions.currentPlatform,
+            host: navegador.host,
+          ),
   );
-  final authService = FirebaseAuthService();
+  final authService = FirebaseAuthService(
+    usarRedirecionamento: kIsWeb && navegador.celular,
+  );
   await authService.init();
 
   final storage = await LocalStorage.init();

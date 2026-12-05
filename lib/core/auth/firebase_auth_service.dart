@@ -8,8 +8,20 @@ import 'auth_service.dart';
 class FirebaseAuthService implements AuthService {
   final FirebaseAuth _auth;
 
-  FirebaseAuthService({FirebaseAuth? auth})
-    : _auth = auth ?? FirebaseAuth.instance;
+  /// Entra com o Google saindo da página (redirecionamento) em vez de abrir
+  /// uma janela: é o que funciona no navegador do celular.
+  final bool usarRedirecionamento;
+
+  /// Roda no navegador (padrão: [kIsWeb]); fora dele o Google não está
+  /// disponível.
+  final bool web;
+  String? _redirectError;
+
+  FirebaseAuthService({
+    FirebaseAuth? auth,
+    this.usarRedirecionamento = false,
+    this.web = kIsWeb,
+  }) : _auth = auth ?? FirebaseAuth.instance;
 
   /// Configura idioma e emulador; aguardar antes de usar o serviço.
   Future<void> init() async {
@@ -17,6 +29,23 @@ class FirebaseAuthService implements AuthService {
     if (const bool.fromEnvironment('USE_AUTH_EMULATOR')) {
       await _auth.useAuthEmulator('localhost', 9099);
     }
+    if (web) {
+      // Ao voltar do Google (redirecionamento) o resultado só chega aqui.
+      try {
+        await _auth.getRedirectResult();
+      } on FirebaseAuthException catch (e) {
+        _redirectError = authErrorMessage(e.code);
+      } catch (_) {
+        // Sem resultado de redirecionamento: nada a mostrar.
+      }
+    }
+  }
+
+  @override
+  String? takeRedirectError() {
+    final erro = _redirectError;
+    _redirectError = null;
+    return erro;
   }
 
   @override
@@ -63,12 +92,16 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signInWithGoogle() {
-    if (!kIsWeb) {
+    if (!web) {
       throw const AuthFailure(
         'Entrar com Google ainda não está disponível neste aparelho.',
       );
     }
-    return _guard(() => _auth.signInWithPopup(GoogleAuthProvider()));
+    return _guard(
+      () => usarRedirecionamento
+          ? _auth.signInWithRedirect(GoogleAuthProvider())
+          : _auth.signInWithPopup(GoogleAuthProvider()),
+    );
   }
 
   @override
