@@ -59,5 +59,9 @@ Future<void> main() async {
   );
   MusicDirector(controller: controller, audio: audio).start();
 
-  runApp(GuessTheNumberApp(controller: controller, audio: audio));
+  runApp(GuessTheNumberApp(
+      controller: controller,
+      audio: audio,
+      navegador: navegador,
+    ));
 }

@@ -181,6 +181,10 @@ class GameController extends ChangeNotifier {
     await _storage.setThemeMode(mode);
   }
 
+  bool get installHintDismissed => _storage.installHintDismissed;
+
+  Future<void> dismissInstallHint() => _storage.setInstallHintDismissed(true);
+
   bool get isSignedIn => _auth.currentUser != null;
 
   SessionState get sessionState {

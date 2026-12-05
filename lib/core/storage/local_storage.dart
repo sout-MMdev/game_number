@@ -13,6 +13,7 @@ class LocalStorage {
   static const _keyThemeMode = 'rn_theme_mode';
   static const _keyMusicOn = 'rn_music_on';
   static const _keySfxOn = 'rn_sfx_on';
+  static const _keyInstallHintDismissed = 'rn_install_hint_dismissed';
 
   static String get defaultServerHost {
     if (kIsWeb && Uri.base.host.isNotEmpty) {
@@ -105,6 +106,13 @@ class LocalStorage {
   bool get musicOn => _prefs.getBool(_keyMusicOn) ?? true;
 
   Future<void> setMusicOn(bool value) => _prefs.setBool(_keyMusicOn, value);
+
+  /// A pessoa fechou a dica de instalação na tela inicial.
+  bool get installHintDismissed =>
+      _prefs.getBool(_keyInstallHintDismissed) ?? false;
+
+  Future<void> setInstallHintDismissed(bool value) =>
+      _prefs.setBool(_keyInstallHintDismissed, value);
 
   /// Efeitos sonoros ligados; ausente vale true.
   bool get sfxOn => _prefs.getBool(_keySfxOn) ?? true;

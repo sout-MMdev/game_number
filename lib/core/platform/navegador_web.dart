@@ -56,12 +56,15 @@ class NavegadorWeb implements Navegador {
       if (evento == null) return false;
       await evento.prompt().toDart;
       final escolha = await evento.userChoice.toDart;
-      (web.window as JSObject)['gtnInstallPrompt'] = null;
       final resultado = escolha['outcome'];
       return resultado.isA<JSString>() &&
           (resultado as JSString).toDart == 'accepted';
     } catch (_) {
       return false;
+    } finally {
+      // O evento só vale uma vez; se prompt() falhar, não deixa a oferta
+      // pendurada para sempre.
+      _tentar(() => (web.window as JSObject)['gtnInstallPrompt'] = null, null);
     }
   }
 }

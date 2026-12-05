@@ -4,18 +4,22 @@ import 'package:lottie/lottie.dart';
 
 import '../../core/audio/audio_scope.dart';
 import '../../core/constants/game_assets.dart';
+import '../../core/platform/navegador.dart';
 import '../../core/state/game_controller.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/safe_rive_asset.dart';
+import 'install_hint.dart';
 
 class HomeSplashScreen extends StatefulWidget {
   final GameController controller;
   final VoidCallback onContinue;
+  final Navegador navegador;
 
   const HomeSplashScreen({
     super.key,
     required this.controller,
+    required this.navegador,
     required this.onContinue,
   });
 
@@ -177,6 +181,11 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                             style: TextStyle(fontSize: 16),
                           ),
                         ),
+                      ),
+                      InstallHint(
+                        navegador: widget.navegador,
+                        dispensada: widget.controller.installHintDismissed,
+                        aoFechar: widget.controller.dismissInstallHint,
                       ),
                       if (!widget.controller.isPublished) ...[
                         const SizedBox(height: 16),

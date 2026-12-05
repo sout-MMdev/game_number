@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/audio/audio_scope.dart';
 import 'core/audio/audio_service.dart';
+import 'core/platform/navegador.dart';
 import 'core/state/game_controller.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
@@ -24,7 +25,15 @@ class GuessTheNumberApp extends StatelessWidget {
   /// Sem serviço de áudio informado o app fica silencioso.
   final AudioService? audio;
 
-  const GuessTheNumberApp({super.key, required this.controller, this.audio});
+  /// Sem navegador informado o app age como num computador (sem dica).
+  final Navegador navegador;
+
+  GuessTheNumberApp({
+    super.key,
+    required this.controller,
+    this.audio,
+    Navegador? navegador,
+  }) : navegador = navegador ?? NavegadorFixo();
 
   @override
   Widget build(BuildContext context) {
@@ -76,15 +85,16 @@ class GuessTheNumberApp extends StatelessWidget {
           );
         },
       ),
-      home: _RootNavigator(controller: controller),
+      home: _RootNavigator(controller: controller, navegador: navegador),
     );
   }
 }
 
 class _RootNavigator extends StatefulWidget {
   final GameController controller;
+  final Navegador navegador;
 
-  const _RootNavigator({required this.controller});
+  const _RootNavigator({required this.controller, required this.navegador});
 
   @override
   State<_RootNavigator> createState() => _RootNavigatorState();
@@ -126,6 +136,7 @@ class _RootNavigatorState extends State<_RootNavigator> {
   Widget build(BuildContext context) {
     return HomeSplashScreen(
       controller: widget.controller,
+      navegador: widget.navegador,
       onContinue: _continue,
     );
   }
