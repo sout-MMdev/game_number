@@ -127,3 +127,6 @@ app.*.symbols
 lib/firebase_options.dart
 firebase.json
 .firebaserc
+
+# Músicas (licença não permite redistribuir os arquivos soltos)
+src/audio/musica/*.mp3

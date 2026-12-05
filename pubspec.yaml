@@ -42,6 +42,7 @@ dependencies:
   dotlottie_loader: ^0.0.4
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -68,6 +69,8 @@ flutter:
   assets:
     - src/img/
     - src/img/homeScreen/imgLotti/
+    - src/audio/efeitos/
+    - src/audio/musica/
 
   # Fonte dos títulos e botões (Google Fonts, licença SIL OFL: src/fonts/OFL-LilitaOne.txt).
   fonts:
