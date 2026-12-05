@@ -8,6 +8,9 @@ class AudioplayersBackend implements AudioBackend {
   AudioplayersBackend() {
     // Os assets ficam em `src/`, não em `assets/`: prefixo vazio.
     _music.audioCache = AudioCache(prefix: '');
+    // Ninguém usa a posição: sem isto o atualizador agenda um quadro por
+    // vsync enquanto a música toca (o app nunca ficaria ocioso).
+    _music.positionUpdater = null;
   }
 
   final AudioPlayer _music = AudioPlayer();
@@ -17,8 +20,24 @@ class AudioplayersBackend implements AudioBackend {
     return _sfx.putIfAbsent(asset, () {
       final p = AudioPlayer();
       p.audioCache = AudioCache(prefix: '');
+      p.positionUpdater = null;
+      // Efeitos misturam com a música: o foco padrão (gain) faria cada efeito
+      // pausar a música para sempre no Android.
+      _misturar(p);
       return p;
     });
+  }
+
+  /// Não pode lançar (nem de forma assíncrona): falha aqui só perde a mistura.
+  void _misturar(AudioPlayer p) {
+    try {
+      p
+          .setAudioContext(
+            AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers)
+                .build(),
+          )
+          .catchError((Object _) {});
+    } catch (_) {}
   }
 
   @override

@@ -276,12 +276,21 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                   ],
                 ),
               ),
-              TextButton.icon(
-                key: const Key('dashboard-sign-out'),
-                onPressed: widget.onSignOut,
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Sair'),
-              ),
+              // Abaixo de 400 px o título "Meu Painel" não cabe com o texto.
+              if (MediaQuery.sizeOf(context).width < 400)
+                IconButton(
+                  key: const Key('dashboard-sign-out'),
+                  onPressed: widget.onSignOut,
+                  tooltip: 'Sair',
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                )
+              else
+                TextButton.icon(
+                  key: const Key('dashboard-sign-out'),
+                  onPressed: widget.onSignOut,
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Sair'),
+                ),
               const SizedBox(width: 4),
             ],
           ),

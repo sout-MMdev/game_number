@@ -54,10 +54,11 @@ class GuessTheNumberApp extends StatelessWidget {
         listenable: controller,
         builder: (context, _) {
           final waking = controller.showServerWake;
-          // O primeiro toque em qualquer lugar libera o áudio do navegador.
+          // O primeiro toque (ao soltar: no celular só o pointerup conta como gesto
+          // do usuário para o áudio) em qualquer lugar libera o áudio.
           return Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => audio.unlock(),
+            onPointerUp: (_) => audio.unlock(),
             child: Stack(
               children: [
                 Positioned.fill(

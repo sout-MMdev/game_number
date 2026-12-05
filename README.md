@@ -164,12 +164,12 @@ Quem já jogava antes do login tem o perfil antigo (nick, cor, vitórias e XP) n
 
 ## 8. Publicar
 
-O app web é publicado em `https://guess-the-number.web.app` (site `guess-the-number` do Firebase Hosting) e fala com o servidor em `https://guess-the-number-server.onrender.com` por https/wss.
+O app web é publicado em `https://guess-the-number.web.app` (site `guess-the-number` do Firebase Hosting) e fala com o servidor em `https://guess-the-number-server-ba0m.onrender.com` por https/wss.
 
 ### 8.1. Montar com o endereço fixo
 
 ```bash
-flutter build web --release --dart-define=SERVER_URL=https://guess-the-number-server.onrender.com
+flutter build web --release --dart-define=SERVER_URL=https://guess-the-number-server-ba0m.onrender.com
 ```
 
 Com `SERVER_URL`, o app usa sempre esse endereço (https/wss) e esconde o diálogo "Servidor Local (Wi-Fi)", o texto `Servidor: ...` e o indicador online/offline da tela inicial. Sem o `--dart-define`, nada muda: o app continua falando com o servidor local por `http`/`ws` (porta 8080 por padrão).
@@ -199,4 +199,4 @@ Depois: `firebase deploy --only hosting:guess-the-number`.
 - **Músicas:** os arquivos `.mp3` não vão para o git. Coloque-os em `src/audio/musica/` com os nomes exatos listados em `src/audio/musica/LEIA-ME.md`. Sem eles o jogo funciona, só que sem música.
 - **Efeitos:** os `.wav` em `src/audio/efeitos/` são gerados por código. Para refazê-los, rode `dart run tool/gerar_sons.dart`.
 - **Botão de som:** na barra do painel, da sala e da partida, o ícone de volume abre um menu com "Música" e "Efeitos", que ligam e desligam cada um (a escolha fica salva no aparelho).
-- **Publicar:** `firebase deploy --only hosting:guess-the-number` (o id do projeto fica em `<id-do-projeto>`, no `firebase.json` e no `.firebaserc` locais).
+- **Publicar:** `firebase deploy --only hosting:guess-the-number` (o id real do projeto fica só nos arquivos locais, fora do git: `firebase.json`, `.firebaserc` e `lib/firebase_options.dart`; a documentação usa o marcador `<id-do-projeto>`).

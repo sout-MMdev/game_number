@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guess_the_number/app.dart';
 import 'package:guess_the_number/core/network/api_client.dart';
@@ -142,6 +143,34 @@ void main() {
     expect(find.byType(DashboardScreen), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
     expect(find.text('Meu Painel'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('a 360 px o título do painel não é cortado e Sair é só ícone',
+      (tester) async {
+    await build(tester, signedUid: 'ana'); // narrow: 360 px
+    await openLogin(tester);
+    expect(find.byType(DashboardScreen), findsOneWidget);
+
+    // A fonte dos testes (Ahem) é bem mais larga que a real, então não dá para
+    // checar reticências; checa que o título ganhou espaço (antes: largura 0).
+    final render = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Meu Painel'),
+      ),
+    );
+    expect(render.size.width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(find.byKey(const Key('dashboard-sign-out'))),
+        const Size(48, 48));
+    expect(find.widgetWithIcon(IconButton, Icons.logout_rounded),
+        findsOneWidget);
+    expect(find.text('Sair'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('dashboard-sign-out')));
+    await tester.runAsync(() => waitFor(() => !controller.isConnected));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
     controller.dispose();
   });
 

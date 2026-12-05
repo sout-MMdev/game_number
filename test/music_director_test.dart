@@ -278,5 +278,24 @@ void main() {
       await tester.pump();
       expect(b.calls, [menu]);
     });
+
+    testWidgets('na web, a música começa ao soltar o dedo e não ao encostar',
+        (tester) async {
+      final c = await controladorSemRede();
+      final b = FakeAudioBackend();
+      final a = AudioService(backend: b, exigeToqueInicial: true);
+      await a.playMenuMusic();
+      expect(b.calls, isEmpty);
+
+      await tester.pumpWidget(GuessTheNumberApp(controller: c, audio: a));
+      await tester.pump();
+      final g = await tester.startGesture(const Offset(10, 10));
+      await tester.pump();
+      expect(b.calls.where((x) => x.startsWith('loop:')), isEmpty);
+
+      await g.up();
+      await tester.pump();
+      expect(b.calls.where((x) => x.startsWith('loop:')), [menu]);
+    });
   });
 }
