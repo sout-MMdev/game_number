@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../models/game_models.dart';
 
 /// Linha da linha do tempo para um evento de carta. Eventos sem aviso na
@@ -70,9 +70,9 @@ class MatchEventTile extends StatelessWidget {
     final text = describe(event, nickOf, myId);
     if (text == null) return const SizedBox.shrink();
 
-    final color = stale ? AppColors.textSecondary : AppColors.gold;
+    final color = stale ? context.palette.textSecondary : context.palette.gold;
     return Card(
-      color: AppColors.surface,
+      color: context.palette.surface,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         dense: true,

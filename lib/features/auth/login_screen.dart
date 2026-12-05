@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
 
 /// Entrar (e-mail/senha ou Google) ou criar conta. Quando a sessão abre,
@@ -93,16 +93,16 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.casino_rounded, size: 64, color: AppColors.accent),
+          Icon(Icons.casino_rounded, size: 64, color: context.palette.accent),
           const SizedBox(height: 12),
           Text(
             _creating ? 'Criar conta' : 'Entrar',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppFonts.display,
               fontSize: 32,
               letterSpacing: 1.5,
-              color: AppColors.textPrimary,
+              color: context.palette.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -111,8 +111,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 ? 'Crie sua conta para guardar seu perfil e seu placar.'
                 : 'Entre para jogar com o seu perfil e o seu placar.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: context.palette.textSecondary,
               fontSize: 14,
             ),
           ),
@@ -167,11 +167,11 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
           if (error != null) ...[
             const SizedBox(height: 14),
-            _Message(text: error, color: AppColors.danger),
+            _Message(text: error, color: context.palette.danger),
           ],
           if (info != null) ...[
             const SizedBox(height: 14),
-            _Message(text: info, color: AppColors.success),
+            _Message(text: info, color: context.palette.success),
           ],
           const SizedBox(height: 20),
           SizedBox(
@@ -246,7 +246,7 @@ class _Message extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+        style: TextStyle(color: context.palette.textPrimary, fontSize: 13),
       ),
     );
   }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../models/game_models.dart';
 
 /// Pergunta em quem usar [card]. Devolve o id do alvo, ou null se cancelou.
@@ -19,7 +19,7 @@ Future<String?> showCardTargetDialog(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
           child: Text(
             card.descriptionPt,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.palette.textSecondary),
           ),
         ),
         for (final t in targets)
@@ -117,7 +117,7 @@ class _SwapNumberDialogState extends State<_SwapNumberDialog> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               CardType.swapNumber.descriptionPt,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.palette.textSecondary),
             ),
           ),
           TextField(

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/widgets/reconnecting_banner.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 import '../../models/game_models.dart';
@@ -298,7 +298,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
+                              color: context.palette.surface,
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: Column(
@@ -326,7 +326,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                 ),
                                 const SizedBox(height: 12),
                                 ...lobby.players.map((p) {
-                                  final c = AppColors.fromPlayerColor(p.color);
+                                  final c = context.palette.playerFill(p.color);
                                   return ListTile(
                                     contentPadding: EdgeInsets.zero,
                                     leading: CircleAvatar(
@@ -334,7 +334,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                       child: Text(
                                         p.nick.substring(0, 1).toUpperCase(),
                                         style: TextStyle(
-                                          color: AppColors.foregroundFor(p.color),
+                                          color: context.palette.onPlayerFill(p.color),
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
@@ -342,8 +342,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                     title: Text(p.nick),
                                     subtitle: Text(
                                       'Cor ${p.color.labelPt}${p.isHost ? " • Líder" : ""}',
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
+                                      style: TextStyle(
+                                        color: context.palette.textSecondary,
                                       ),
                                     ),
                                   );
@@ -357,7 +357,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: AppColors.surface,
+                                color: context.palette.surface,
                                 borderRadius: BorderRadius.circular(18),
                               ),
                               child: Column(
@@ -412,11 +412,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                   ),
                                   if (_onlinePlayers.isNotEmpty) ...[
                                     const SizedBox(height: 12),
-                                    const Text(
+                                    Text(
                                       'Jogadores online agora:',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.textSecondary,
+                                        color: context.palette.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(height: 6),
@@ -424,7 +424,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                       spacing: 8,
                                       runSpacing: 8,
                                       children: _onlinePlayers.map((online) {
-                                        final c = AppColors.fromPlayerColor(
+                                        final c = context.palette.playerFill(
                                           online.color,
                                         );
                                         return ActionChip(
@@ -466,10 +466,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               ),
                             )
                           else
-                            const Text(
+                            Text(
                               'Aguardando o líder iniciar a partida...',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: AppColors.textSecondary),
+                              style: TextStyle(color: context.palette.textSecondary),
                             ),
                         ],
                       ],
@@ -501,7 +501,7 @@ class _ConfigSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -518,11 +518,11 @@ class _ConfigSection extends StatelessWidget {
               ),
               if (!enabled) ...[
                 const Spacer(),
-                const Text(
+                Text(
                   'Somente líder',
                   style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                   ),
                 ),
               ],

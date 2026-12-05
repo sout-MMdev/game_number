@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 import '../../models/game_models.dart';
 
@@ -133,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: context.palette.surface,
           title: Text('Convite de ${invite.fromNick}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -141,14 +141,14 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
             children: [
               Text(
                 'Modo: ${invite.secretMode.labelPt}\nFaixa: 1 até ${invite.maxRange}',
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.palette.textSecondary),
               ),
               if (needDifferentColor) ...[
                 const SizedBox(height: 12),
                 Text(
                   'Sua cor (${profile.color.labelPt}) já está em uso nesta sala. Escolha outra cor para entrar:',
-                  style: const TextStyle(
-                    color: AppColors.gold,
+                  style: TextStyle(
+                    color: context.palette.gold,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -159,7 +159,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                   runSpacing: 8,
                   children: availableColors.map((color) {
                     final active = color == selectedColor;
-                    final c = AppColors.fromPlayerColor(color);
+                    final c = context.palette.playerFill(color);
                     return ChoiceChip(
                       selected: active,
                       selectedColor: c,
@@ -167,8 +167,8 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                         color.labelPt,
                         style: TextStyle(
                           color: active
-                              ? AppColors.foregroundFor(color)
-                              : AppColors.textPrimary,
+                              ? context.palette.onPlayerFill(color)
+                              : context.palette.textPrimary,
                         ),
                       ),
                       onSelected: (_) {
@@ -219,7 +219,11 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
           );
         }
 
-        final playerColor = AppColors.fromPlayerColor(profile.color);
+        final palette = context.palette;
+        // Preenchimento (avatar, bolinha, barra) e tinta (contorno sobre o
+        // fundo do tema): no claro a tinta é mais escura para dar contraste.
+        final playerColor = palette.playerFill(profile.color);
+        final playerInk = palette.playerInk(profile.color);
         final progress = profile.levelProgress;
 
         return Scaffold(
@@ -253,8 +257,8 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                       Icons.wifi_rounded,
                       size: 18,
                       color: widget.controller.isConnected
-                          ? AppColors.success
-                          : AppColors.danger,
+                          ? context.palette.success
+                          : context.palette.danger,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -262,8 +266,8 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                       style: TextStyle(
                         fontSize: 12,
                         color: widget.controller.isConnected
-                            ? AppColors.success
-                            : AppColors.danger,
+                            ? context.palette.success
+                            : context.palette.danger,
                       ),
                     ),
                   ],
@@ -291,10 +295,10 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: context.palette.surface,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: playerColor.withValues(alpha: 0.7),
+                            color: playerInk.withValues(alpha: 0.7),
                             width: 2,
                           ),
                         ),
@@ -308,7 +312,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                                 color: playerColor.withValues(alpha: 0.22),
                                 shape: BoxShape.circle,
                                 border:
-                                    Border.all(color: playerColor, width: 3),
+                                    Border.all(color: playerInk, width: 3),
                               ),
                               child: const SafeRiveAsset(
                                 assetPath: GameAssets.followEyes,
@@ -342,8 +346,8 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                                         child: Text(
                                           'Cor ${profile.color.labelPt}',
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: AppColors.textSecondary,
+                                          style: TextStyle(
+                                            color: context.palette.textSecondary,
                                           ),
                                         ),
                                       ),
@@ -369,21 +373,21 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                             label: 'Vitórias',
                             value: '${profile.wins}',
                             icon: Icons.emoji_events_rounded,
-                            color: AppColors.gold,
+                            color: context.palette.gold,
                           ),
                           const SizedBox(width: 10),
                           _StatBox(
                             label: 'Derrotas',
                             value: '${profile.losses}',
                             icon: Icons.close_rounded,
-                            color: AppColors.danger,
+                            color: context.palette.danger,
                           ),
                           const SizedBox(width: 10),
                           _StatBox(
                             label: 'Partidas',
                             value: '${profile.matchesPlayed}',
                             icon: Icons.sports_esports_rounded,
-                            color: AppColors.accent,
+                            color: context.palette.accent,
                           ),
                         ],
                       ),
@@ -393,7 +397,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: context.palette.surface,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Column(
@@ -424,8 +428,8 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                                     textAlign: TextAlign.end,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppColors.gold,
+                                    style: TextStyle(
+                                      color: context.palette.gold,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -438,7 +442,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                               child: LinearProgressIndicator(
                                 value: progress.fraction,
                                 minHeight: 14,
-                                backgroundColor: AppColors.surfaceLight,
+                                backgroundColor: context.palette.surfaceLight,
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   playerColor,
                                 ),
@@ -458,9 +462,9 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                                 Expanded(
                                   child: Text(
                                     'Total acumulado: ${profile.totalXp} XP • Vitória +10 XP | Derrota +2 XP',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondary,
+                                      color: context.palette.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -484,7 +488,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                         title: 'Single Player',
                         subtitle: 'Enfrente o Bot Random e treine sua estratégia.',
                         riveAsset: GameAssets.duoButton,
-                        accentColor: AppColors.accent,
+                        accentColor: context.palette.accent,
                         onTap: widget.onStartSinglePlayer,
                       ),
                       const SizedBox(height: 12),
@@ -493,7 +497,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                         subtitle:
                             'Convide seus amigos pelo nick na mesma rede Wi-Fi.',
                         riveAsset: GameAssets.shineButton,
-                        accentColor: AppColors.gold,
+                        accentColor: context.palette.gold,
                         onTap: widget.onStartMultiplayer,
                       ),
                     ],
@@ -527,7 +531,7 @@ class _StatBox extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -543,9 +547,9 @@ class _StatBox extends StatelessWidget {
             ),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: context.palette.textSecondary,
               ),
             ),
           ],
@@ -573,7 +577,7 @@ class _ModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: context.palette.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -606,9 +610,9 @@ class _ModeCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                   ],

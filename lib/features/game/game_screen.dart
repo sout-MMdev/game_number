@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/reconnecting_banner.dart';
 import '../../core/widgets/safe_rive_asset.dart';
@@ -300,7 +300,7 @@ class _GameScreenState extends State<GameScreen> {
                         ? 'Aguardando os demais jogadores definirem os seus números...'
                         : 'Escolha um número entre 1 e ${match.maxRange}. Os outros jogadores vão tentar descobrir!',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: TextStyle(color: context.palette.textSecondary),
                   ),
                   const SizedBox(height: 20),
                   if (!me.hasChosenSecret) ...[
@@ -329,7 +329,7 @@ class _GameScreenState extends State<GameScreen> {
                   ],
                   const SizedBox(height: 24),
                   ...match.players.map((p) {
-                    final c = AppColors.fromPlayerColor(p.color);
+                    final c = context.palette.playerFill(p.color);
                     return ListTile(
                       leading: CircleAvatar(backgroundColor: c, radius: 12),
                       title: Text(p.nick),
@@ -338,8 +338,8 @@ class _GameScreenState extends State<GameScreen> {
                             ? Icons.check_circle_rounded
                             : Icons.hourglass_top_rounded,
                         color: p.hasChosenSecret
-                            ? AppColors.success
-                            : AppColors.gold,
+                            ? context.palette.success
+                            : context.palette.gold,
                       ),
                     );
                   }),
@@ -405,14 +405,14 @@ class _GameScreenState extends State<GameScreen> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceLight,
+                    color: context.palette.surfaceLight,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     'Seu Nº: ${me.secretNumber}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.gold,
+                      color: context.palette.gold,
                     ),
                   ),
                 ),
@@ -440,7 +440,8 @@ class _GameScreenState extends State<GameScreen> {
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
                       final p = match.players[index];
-                      final c = AppColors.fromPlayerColor(p.color);
+                      final c = context.palette.playerFill(p.color);
+                      final ink = context.palette.playerInk(p.color);
                       final isTurn = p.playerId == match.currentTurnPlayerId;
                       return Container(
                         padding: const EdgeInsets.symmetric(
@@ -449,11 +450,11 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: p.isEliminated
-                              ? AppColors.surface.withValues(alpha: 0.45)
-                              : AppColors.surface,
+                              ? context.palette.surface.withValues(alpha: 0.45)
+                              : context.palette.surface,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isTurn ? AppColors.gold : c,
+                            color: isTurn ? context.palette.gold : ink,
                             width: isTurn ? 2.4 : 1.2,
                           ),
                         ),
@@ -461,13 +462,15 @@ class _GameScreenState extends State<GameScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             CircleAvatar(
-                              backgroundColor: p.isEliminated ? Colors.grey : c,
+                              backgroundColor: p.isEliminated
+                                  ? Colors.grey // tema: cinza de eliminado, igual nos dois temas
+                                  : c,
                               radius: 10,
                               child: p.isBot
                                   ? const Icon(
                                       Icons.smart_toy_rounded,
                                       size: 12,
-                                      color: Colors.white,
+                                      color: Colors.white, // tema: sobre preenchimento
                                     )
                                   : null,
                             ),
@@ -484,8 +487,8 @@ class _GameScreenState extends State<GameScreen> {
                                         ? TextDecoration.lineThrough
                                         : null,
                                     color: p.isEliminated
-                                        ? AppColors.textSecondary
-                                        : AppColors.textPrimary,
+                                        ? context.palette.textSecondary
+                                        : context.palette.textPrimary,
                                   ),
                                 ),
                                 Text(
@@ -495,10 +498,10 @@ class _GameScreenState extends State<GameScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: p.isEliminated
-                                        ? AppColors.danger
+                                        ? context.palette.danger
                                         : (isTurn
-                                              ? AppColors.gold
-                                              : AppColors.success),
+                                              ? context.palette.gold
+                                              : context.palette.success),
                                   ),
                                 ),
                                 if (match.cardsEnabled && !p.isEliminated)
@@ -507,19 +510,19 @@ class _GameScreenState extends State<GameScreen> {
                                     children: [
                                       // Ícone no lugar de 🂠: o navegador não
                                       // tem fonte para esse caractere.
-                                      const Icon(
+                                      Icon(
                                         Icons.style,
                                         size: 12,
-                                        color: AppColors.textSecondary,
+                                        color: context.palette.textSecondary,
                                       ),
                                       const SizedBox(width: 3),
                                       Text(
                                         '${p.cards.isNotEmpty ? p.cards.length : p.cardCount}'
                                         '${p.isFrozen ? ' ❄️' : ''}'
                                         '${p.hasLightning ? ' ⚡' : ''}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
-                                          color: AppColors.textSecondary,
+                                          color: context.palette.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -556,19 +559,19 @@ class _GameScreenState extends State<GameScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: context.palette.surface,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: isMyTurn
-                            ? AppColors.accent
-                            : AppColors.surfaceLight,
+                            ? context.palette.accent
+                            : context.palette.surfaceLight,
                       ),
                     ),
                     child: me.isEliminated
-                        ? const Text(
+                        ? Text(
                             'Você foi eliminado desta partida, mas pode acompanhar até o final (você receberá +2 XP).',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.danger),
+                            style: TextStyle(color: context.palette.danger),
                           )
                         : (match.pendingPrompt != null
                               ? CardPromptPanel(
@@ -586,10 +589,10 @@ class _GameScreenState extends State<GameScreen> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'SUA VEZ DE CHUTAR!',
                                       style: TextStyle(
-                                        color: AppColors.accent,
+                                        color: context.palette.accent,
                                         fontWeight: FontWeight.w800,
                                         fontSize: 15,
                                       ),
@@ -602,11 +605,11 @@ class _GameScreenState extends State<GameScreen> {
                                       const SizedBox(height: 10),
                                     ],
                                     if (aliveOpponents.length > 1) ...[
-                                      const Text(
+                                      Text(
                                         'Escolha o oponente:',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: AppColors.textSecondary,
+                                          color: context.palette.textSecondary,
                                         ),
                                       ),
                                       const SizedBox(height: 8),
@@ -616,7 +619,7 @@ class _GameScreenState extends State<GameScreen> {
                                         children: aliveOpponents.map((opp) {
                                           final selected =
                                               _selectedTargetId == opp.playerId;
-                                          final c = AppColors.fromPlayerColor(
+                                          final c = context.palette.playerFill(
                                             opp.color,
                                           );
                                           return ChoiceChip(
@@ -626,10 +629,10 @@ class _GameScreenState extends State<GameScreen> {
                                               opp.nick,
                                               style: TextStyle(
                                                 color: selected
-                                                    ? AppColors.foregroundFor(
+                                                    ? context.palette.onPlayerFill(
                                                         opp.color,
                                                       )
-                                                    : AppColors.textPrimary,
+                                                    : context.palette.textPrimary,
                                               ),
                                             ),
                                             onSelected:
@@ -649,8 +652,8 @@ class _GameScreenState extends State<GameScreen> {
                                     ] else if (aliveOpponents.length == 1) ...[
                                       Text(
                                         'Alvo: ${aliveOpponents.first.nick}',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
+                                        style: TextStyle(
+                                          color: context.palette.textSecondary,
                                         ),
                                       ),
                                       const SizedBox(height: 10),
@@ -844,13 +847,13 @@ class _GameScreenState extends State<GameScreen> {
                             assetPath: GameAssets.treasureChest,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'VOCÊ SUBIU DE NÍVEL!',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: AppFonts.display,
                             fontSize: 20,
-                            color: AppColors.gold,
+                            color: context.palette.gold,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -866,7 +869,7 @@ class _GameScreenState extends State<GameScreen> {
                         style: TextStyle(
                           fontFamily: AppFonts.display,
                           fontSize: 30,
-                          color: iWon ? AppColors.gold : AppColors.textPrimary,
+                          color: iWon ? context.palette.gold : context.palette.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -877,7 +880,7 @@ class _GameScreenState extends State<GameScreen> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: context.palette.surface,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
@@ -893,10 +896,10 @@ class _GameScreenState extends State<GameScreen> {
                               const SizedBox(width: 8),
                               Text(
                                 '+$xpGained XP ganhos',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.gold,
+                                  color: context.palette.gold,
                                 ),
                               ),
                             ],
@@ -907,7 +910,7 @@ class _GameScreenState extends State<GameScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: context.palette.surface,
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: Column(
@@ -922,7 +925,7 @@ class _GameScreenState extends State<GameScreen> {
                             ),
                             const SizedBox(height: 10),
                             ...match.players.map((p) {
-                              final c = AppColors.fromPlayerColor(p.color);
+                              final c = context.palette.playerFill(p.color);
                               return ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: CircleAvatar(
@@ -934,16 +937,16 @@ class _GameScreenState extends State<GameScreen> {
                                   p.playerId == match.winnerId
                                       ? 'Sobrevivente Vencedor'
                                       : 'Eliminado',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: context.palette.textSecondary,
                                   ),
                                 ),
                                 trailing: Text(
                                   'Nº ${p.secretNumber ?? "?"}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.accent,
+                                    color: context.palette.accent,
                                   ),
                                 ),
                               );
@@ -983,13 +986,13 @@ class _LightningNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.gold.withValues(alpha: 0.16),
+        color: context.palette.gold.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.gold),
+        border: Border.all(color: context.palette.gold),
       ),
-      child: const Text(
+      child: Text(
         '⚡ Você foi atingido pelo Raio: o número desta vez será sorteado.',
-        style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700),
+        style: TextStyle(color: context.palette.gold, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -1005,14 +1008,14 @@ class _DuelNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.16),
+        color: context.palette.accent.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.accent),
+        border: Border.all(color: context.palette.accent),
       ),
       child: Text(
         '🛡️ $targetNick ativou o Escudo! Você tem 1 chute extra.',
-        style: const TextStyle(
-          color: AppColors.accent,
+        style: TextStyle(
+          color: context.palette.accent,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -1034,23 +1037,23 @@ class _PrivateHintBanner extends StatelessWidget {
       case GuessHint.higher:
         text =
             'Dica privada: o número de ${lastGuess.targetNick} é MAIOR que ${lastGuess.guessValue}.';
-        color = AppColors.accent;
+        color = context.palette.accent;
       case GuessHint.lower:
         text =
             'Dica privada: o número de ${lastGuess.targetNick} é MENOR que ${lastGuess.guessValue}.';
-        color = AppColors.gold;
+        color = context.palette.gold;
       case GuessHint.exact:
         text =
             'Você acertou o número de ${lastGuess.targetNick} (${lastGuess.guessValue})!';
-        color = AppColors.success;
+        color = context.palette.success;
       case GuessHint.hidden:
         text = '';
-        color = AppColors.textSecondary;
+        color = context.palette.textSecondary;
     }
 
     if (text.isEmpty) return const SizedBox.shrink();
 
-    final shown = stale ? AppColors.textSecondary : color;
+    final shown = stale ? context.palette.textSecondary : color;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1091,22 +1094,22 @@ class _HistoryTile extends StatelessWidget {
     switch (record.hint) {
       case GuessHint.higher:
         subtitle = 'MAIOR que ${record.guessValue} (dica privada)';
-        badgeColor = AppColors.accent;
+        badgeColor = context.palette.accent;
       case GuessHint.lower:
         subtitle = 'MENOR que ${record.guessValue} (dica privada)';
-        badgeColor = AppColors.gold;
+        badgeColor = context.palette.gold;
       case GuessHint.exact:
         subtitle =
             'ACERTOU (${record.guessValue}) e eliminou ${record.targetNick}!';
-        badgeColor = AppColors.success;
+        badgeColor = context.palette.success;
       case GuessHint.hidden:
         subtitle = 'Errou o palpite ${record.guessValue} (dica privada)';
-        badgeColor = AppColors.textSecondary;
+        badgeColor = context.palette.textSecondary;
     }
 
-    final shown = stale ? AppColors.textSecondary : badgeColor;
+    final shown = stale ? context.palette.textSecondary : badgeColor;
     return Card(
-      color: AppColors.surface,
+      color: context.palette.surface,
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(

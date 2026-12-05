@@ -5,7 +5,7 @@ import 'package:guess_the_number/core/network/api_client.dart';
 import 'package:guess_the_number/core/network/ws_client.dart';
 import 'package:guess_the_number/core/state/game_controller.dart';
 import 'package:guess_the_number/core/storage/local_storage.dart';
-import 'package:guess_the_number/core/theme/app_colors.dart';
+import 'package:guess_the_number/core/theme/app_palette.dart';
 import 'package:guess_the_number/core/widgets/reconnecting_banner.dart';
 import 'package:guess_the_number/core/widgets/safe_rive_asset.dart';
 import 'package:guess_the_number/features/dashboard/dashboard_screen.dart';
@@ -339,10 +339,10 @@ void main() {
     });
   });
 
-  test('AppColors mapeia todas as 6 cores do jogo', () {
+  test('a paleta mapeia todas as 6 cores do jogo', () {
     expect(PlayerColor.values.length, 6);
     for (final color in PlayerColor.values) {
-      expect(AppColors.fromPlayerColor(color), isA<Color>());
+      expect(AppPalette.dark.playerFill(color), isA<Color>());
     }
   });
 

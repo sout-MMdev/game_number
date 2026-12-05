@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 /// Faixa exibida sob a AppBar enquanto o app tenta reconectar ao servidor.
 ///
@@ -22,19 +22,19 @@ class ReconnectingBanner extends StatelessWidget implements PreferredSizeWidget 
     return Container(
       height: _height,
       width: double.infinity,
-      color: AppColors.gold.withValues(alpha: 0.18),
+      color: context.palette.gold.withValues(alpha: 0.18),
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.wifi_off_rounded, size: 16, color: AppColors.gold),
+          Icon(Icons.wifi_off_rounded, size: 16, color: context.palette.gold),
           SizedBox(width: 8),
           Flexible(
             child: Text(
               'Reconectando ao servidor…',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: AppColors.gold,
+                color: context.palette.gold,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),

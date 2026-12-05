@@ -2,7 +2,7 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../models/game_models.dart';
 
 /// Bandeja com os 3 espaços de carta do jogador.
@@ -65,11 +65,11 @@ class _CardSlot extends StatelessWidget {
     // Reativas ficam em destaque normal (não há o que tocar); ativas só
     // escurecem quando não podem ser usadas agora.
     final dimmed = card.isActive && !enabled;
-    final borderColor = enabled ? AppColors.accent : AppColors.surfaceLight;
+    final borderColor = enabled ? context.palette.accent : context.palette.surfaceLight;
     return Opacity(
       opacity: dimmed ? 0.5 : 1,
       child: Material(
-        color: AppColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           key: const ValueKey('card-slot'),
@@ -91,9 +91,9 @@ class _CardSlot extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: AppColors.textSecondary,
+                    color: context.palette.textSecondary,
                   ),
                 ),
               ],
@@ -112,7 +112,7 @@ class _EmptySlot extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       key: const ValueKey('card-slot-empty'),
-      painter: _DashedBorderPainter(color: AppColors.surfaceLight),
+      painter: _DashedBorderPainter(color: context.palette.surfaceLight),
       child: const SizedBox(height: 54),
     );
   }

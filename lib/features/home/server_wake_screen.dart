@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
 
 /// Cobre o app enquanto o servidor publicado acorda (o plano grátis dorme
@@ -16,7 +16,7 @@ class ServerWakeScreen extends StatelessWidget {
     final failed = controller.serverWakeStatus == ServerWakeStatus.failed;
     return Scaffold(
       key: const ValueKey('server-wake-screen'),
-      backgroundColor: AppColors.background,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -27,7 +27,7 @@ class ServerWakeScreen extends StatelessWidget {
                 Icon(
                   failed ? Icons.cloud_off_rounded : Icons.cloud_sync_rounded,
                   size: 56,
-                  color: failed ? AppColors.danger : AppColors.accent,
+                  color: failed ? context.palette.danger : context.palette.accent,
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -35,7 +35,7 @@ class ServerWakeScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: AppFonts.displayStyle.copyWith(
                     fontSize: 28,
-                    color: AppColors.textPrimary,
+                    color: context.palette.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -46,21 +46,21 @@ class ServerWakeScreen extends StatelessWidget {
                     child: const Text('Tentar de novo'),
                   )
                 else ...[
-                  const Text(
+                  Text(
                     'Isso pode levar até 1 min.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.palette.textSecondary,
                       fontSize: 15,
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const SizedBox(
+                  SizedBox(
                     width: 32,
                     height: 32,
                     child: CircularProgressIndicator(
                       strokeWidth: 3,
-                      color: AppColors.accent,
+                      color: context.palette.accent,
                     ),
                   ),
                 ],

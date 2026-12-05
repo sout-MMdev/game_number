@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 import '../../models/game_models.dart';
 
@@ -79,7 +79,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorValue = AppColors.fromPlayerColor(_selectedColor);
+    final palette = context.palette;
+    final colorValue = palette.playerFill(_selectedColor);
+    final colorInk = palette.playerInk(_selectedColor);
 
     return Scaffold(
       appBar: widget.isEditing
@@ -119,7 +121,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                           decoration: BoxDecoration(
                             color: colorValue.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
-                            border: Border.all(color: colorValue, width: 4),
+                            border: Border.all(color: colorInk, width: 4),
                           ),
                           child: const SafeRiveAsset(
                             assetPath: GameAssets.followEyes,
@@ -138,11 +140,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Você pode trocar seu nick e cor quantas vezes quiser. Em uma mesma partida, cada jogador precisa ter nick e cor únicos.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: AppColors.textSecondary,
+                          color: context.palette.textSecondary,
                           fontSize: 13,
                         ),
                       ),
@@ -172,22 +174,30 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         runSpacing: 10,
                         children: PlayerColor.values.map((color) {
                           final selected = color == _selectedColor;
-                          final c = AppColors.fromPlayerColor(color);
-                          final fg = AppColors.foregroundFor(color);
+                          final c = palette.playerFill(color);
+                          final ink = palette.playerInk(color);
+                          final fg = palette.onPlayerFill(color);
                           return ChoiceChip(
                             selected: selected,
                             showCheckmark: true,
                             checkmarkColor: fg,
                             selectedColor: c,
-                            backgroundColor: AppColors.surface,
+                            backgroundColor: context.palette.surface,
                             side: BorderSide(
-                              color: selected ? Colors.white : c,
+                              color: selected
+                                  // O anel do escolhido é branco no escuro (como
+                                  // sempre foi) e a cor do texto no claro.
+                                  ? (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.white // tema: anel do escuro
+                                        : palette.textPrimary)
+                                  : ink,
                               width: selected ? 2 : 1.2,
                             ),
                             label: Text(
                               color.labelPt,
                               style: TextStyle(
-                                color: selected ? fg : AppColors.textPrimary,
+                                color: selected ? fg : context.palette.textPrimary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

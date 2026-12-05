@@ -4,7 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_fonts.dart';
 import '../../../models/game_models.dart';
 
@@ -144,10 +144,10 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
           const SizedBox(height: 10),
           _action('CONFIRMAR', _confirmSecret),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Se não escolher, um número será sorteado.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
           ),
         ];
       case PromptKind.waiting:
@@ -174,10 +174,10 @@ class _CardPromptPanelState extends State<CardPromptPanel> {
             Text(
               '$_secondsLeft s',
               key: const ValueKey('prompt-countdown'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppFonts.display,
                 fontSize: 18,
-                color: AppColors.gold,
+                color: context.palette.gold,
               ),
             ),
           ],

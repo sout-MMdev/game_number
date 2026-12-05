@@ -4,7 +4,7 @@ import 'package:lottie/lottie.dart';
 
 import '../../core/constants/game_assets.dart';
 import '../../core/state/game_controller.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/widgets/safe_rive_asset.dart';
 
@@ -46,15 +46,15 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
     final saved = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: context.palette.surface,
         title: const Text('Servidor Local (Wi-Fi)'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Informe o IP e porta do computador rodando o backend Dart (ex.: 192.168.1.15:8080).',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -122,26 +122,26 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                                 fit: BoxFit.contain,
                               );
                             }
-                            return const Center(
+                            return Center(
                               child: Icon(
                                 Icons.casino_rounded,
                                 size: 96,
-                                color: AppColors.accent,
+                                color: context.palette.accent,
                               ),
                             );
                           },
-                          errorBuilder: (context, error, stack) => const Center(
+                          errorBuilder: (context, error, stack) => Center(
                             child: Icon(
                               Icons.casino_rounded,
                               size: 96,
-                              color: AppColors.accent,
+                              color: context.palette.accent,
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 16),
                       // Encolhe só o necessário para caber numa linha.
-                      const FittedBox(
+                      FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           'GUESS THE NUMBER',
@@ -151,17 +151,17 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                             fontFamily: AppFonts.display,
                             fontSize: 32,
                             letterSpacing: 1.5,
-                            color: AppColors.textPrimary,
+                            color: context.palette.textPrimary,
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Descubra o número secreto dos adversários, sobreviva até o fim e evolua até o Nível 30.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 15,
-                          color: AppColors.textSecondary,
+                          color: context.palette.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -188,9 +188,9 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.surface.withValues(alpha: 0.85),
+                              color: context.palette.surface.withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.surfaceLight),
+                              border: Border.all(color: context.palette.surfaceLight),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -199,27 +199,27 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
                                   Icons.circle,
                                   size: 10,
                                   color: _serverOnline == true
-                                      ? AppColors.success
+                                      ? context.palette.success
                                       : (_serverOnline == false
-                                            ? AppColors.danger
-                                            : AppColors.gold),
+                                            ? context.palette.danger
+                                            : context.palette.gold),
                                 ),
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
                                     'Servidor: ${widget.controller.serverHost}',
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: AppColors.textSecondary,
+                                      color: context.palette.textSecondary,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(
+                                Icon(
                                   Icons.settings_rounded,
                                   size: 16,
-                                  color: AppColors.accent,
+                                  color: context.palette.accent,
                                 ),
                               ],
                             ),
