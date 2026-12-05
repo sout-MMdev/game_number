@@ -27,6 +27,7 @@ void main() {
   Future<AudioService> criar({
     Map<String, Object> prefs = const {},
     int sorteio = 0,
+    bool exigeToque = false,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final storage = await LocalStorage.init();
@@ -34,6 +35,7 @@ void main() {
       backend: backend,
       storage: storage,
       random: _RandomFixo(sorteio),
+      exigeToqueInicial: exigeToque,
     );
   }
 
@@ -315,6 +317,46 @@ void main() {
         [_loop(t[1]), _loop(AudioService.menuTrack), _loop(t[1]), _loop(t[1]),
          _loop(t[2])],
       );
+    });
+  });
+
+  group('toque inicial exigido (web)', () {
+    test('com toque inicial exigido, música não toca antes do primeiro unlock',
+        () async {
+      final s = await criar(exigeToque: true);
+      await s.playMenuMusic();
+      expect(backend.calls, isEmpty);
+      expect(s.currentTrack, AudioService.menuTrack);
+    });
+
+    test('primeiro unlock toca a faixa desejada', () async {
+      final s = await criar(exigeToque: true);
+      await s.playMenuMusic();
+      await s.unlock();
+      expect(backend.calls, [_loop(AudioService.menuTrack)]);
+      await s.unlock();
+      expect(backend.calls, hasLength(1));
+    });
+
+    test('música desligada antes do toque não toca no unlock', () async {
+      final s = await criar(exigeToque: true, prefs: {'rn_music_on': false});
+      await s.playMenuMusic();
+      await s.unlock();
+      expect(backend.calls, isEmpty);
+    });
+
+    test('troca de cena antes do toque toca só a última no unlock', () async {
+      final s = await criar(exigeToque: true);
+      await s.playMenuMusic();
+      await s.playMatchMusic('a');
+      await s.unlock();
+      expect(backend.calls, [_loop(AudioService.matchTracks[0])]);
+    });
+
+    test('sem a exigência, toca na hora como antes', () async {
+      final s = await criar();
+      await s.playMenuMusic();
+      expect(backend.calls, [_loop(AudioService.menuTrack)]);
     });
   });
 }

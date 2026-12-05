@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'app.dart';
@@ -43,7 +44,11 @@ Future<void> main() async {
   );
   await controller.initialize();
 
-  final audio = AudioService(backend: AudioplayersBackend(), storage: storage);
+  final audio = AudioService(
+    backend: AudioplayersBackend(),
+    storage: storage,
+    exigeToqueInicial: kIsWeb,
+  );
   MusicDirector(controller: controller, audio: audio).start();
 
   runApp(GuessTheNumberApp(controller: controller, audio: audio));

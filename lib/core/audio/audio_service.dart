@@ -15,10 +15,12 @@ class AudioService extends ChangeNotifier {
     LocalStorage? storage,
     Random? random,
     Duration limitePlayLoop = const Duration(seconds: 20),
+    bool exigeToqueInicial = false,
   })  : _motor = backend,
         _storage = storage,
         _random = random ?? Random(),
         _limite = limitePlayLoop,
+        _destravado = !exigeToqueInicial,
         _musicOn = storage?.musicOn ?? true,
         _sfxOn = storage?.sfxOn ?? true;
 
@@ -53,6 +55,7 @@ class AudioService extends ChangeNotifier {
   String? _falhouEm; // faixa cujo playLoop falhou (fica pendente)
   bool _pending = false; // há faixa desejada que ainda não tocou
   bool _paused = false; // aba em segundo plano
+  bool _destravado; // false até o primeiro unlock (navegador bloqueia som)
   bool _rodando = false;
   Future<void>? _runner;
 
@@ -117,6 +120,12 @@ class AudioService extends ChangeNotifier {
 
   /// Chamado após um gesto do usuário: toca a música que ficou pendente.
   Future<void> unlock() async {
+    if (!_destravado) {
+      _destravado = true;
+      _falhouEm = null;
+      await _sincronizar();
+      return;
+    }
     if (_rodando) return _runner;
     if (!_pending) return;
     _falhouEm = null;
@@ -177,7 +186,7 @@ class AudioService extends ChangeNotifier {
       return _seguro(_motor.pauseMusic);
     }
     if (_started != track) {
-      if (_falhouEm == track) {
+      if (!_destravado || _falhouEm == track) {
         _pending = true;
         return null;
       }
