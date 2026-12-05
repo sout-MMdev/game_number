@@ -22,12 +22,24 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Guess the number">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <!-- Cor da barra do navegador acompanha o tema do aparelho -->
+  <meta name="theme-color" content="#F2F4FA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1322" media="(prefers-color-scheme: dark)">
+
+  <style>
+    html, body { background: #0F1322; }
+    @media (prefers-color-scheme: light) {
+      html, body { background: #F2F4FA; }
+    }
+  </style>
 
   <title>Guess the number</title>
   <link rel="manifest" href="manifest.json">
@@ -41,6 +53,17 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- Guarda o convite de instalação do navegador para o app usar depois -->
+  <script>
+    window.gtnInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.gtnInstallPrompt = e;
+    });
+    window.addEventListener('appinstalled', function () {
+      window.gtnInstallPrompt = null;
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

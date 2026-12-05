@@ -1,10 +1,11 @@
 {
     "name": "Guess the number",
     "short_name": "Guess the number",
+    "id": "/",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#0F1322",
+    "theme_color": "#0F1322",
     "description": "Guess the number: descubra o número secreto dos adversários.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
