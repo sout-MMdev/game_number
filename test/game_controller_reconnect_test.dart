@@ -94,6 +94,7 @@ void main() {
   test('ao conectar sem nada em memória envia resync sem matchId e adota a '
       'partida devolvida com o aviso pendente', () async {
     await setUpController();
+    await waitFor(() => resyncMessages().isNotEmpty);
 
     expect(resyncMessages().first, {
       'action': 'resync',
