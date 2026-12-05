@@ -14,9 +14,11 @@ class AudioService extends ChangeNotifier {
     required AudioBackend backend,
     LocalStorage? storage,
     Random? random,
+    Duration limitePlayLoop = const Duration(seconds: 20),
   })  : _motor = backend,
         _storage = storage,
         _random = random ?? Random(),
+        _limitePlayLoop = limitePlayLoop,
         _musicOn = storage?.musicOn ?? true,
         _sfxOn = storage?.sfxOn ?? true;
 
@@ -37,6 +39,7 @@ class AudioService extends ChangeNotifier {
   final AudioBackend _motor;
   final LocalStorage? _storage;
   final Random _random;
+  final Duration _limitePlayLoop;
 
   bool _musicOn;
   bool _sfxOn;
@@ -44,11 +47,14 @@ class AudioService extends ChangeNotifier {
   String? _lastMatchId; // última partida que ganhou faixa
   int? _lastMatchIndex; // índice dessa faixa no rodízio
   int? _nextIndex; // próximo índice do rodízio (null até o sorteio)
-  String? _started; // faixa que o backend já começou (tocando ou pausada)
+  String? _started; // faixa que o backend carregou (tocando ou pausada)
+  bool _backendPausado = false;
+  bool _precisaParar = false;
+  String? _falhouEm; // faixa cujo playLoop falhou (fica pendente)
   bool _pending = false; // há faixa desejada que ainda não tocou
   bool _paused = false; // aba em segundo plano
-  int _gen = 0; // muda a cada comando que invalida playLoops em andamento
-  int _inFlight = 0; // playLoops ainda não concluídos
+  bool _rodando = false;
+  Future<void>? _runner;
 
   bool get musicOn => _musicOn;
   bool get sfxOn => _sfxOn;
@@ -57,14 +63,14 @@ class AudioService extends ChangeNotifier {
   Future<void> setMusicOn(bool value) async {
     if (_musicOn == value) return;
     _musicOn = value;
-    _gen++;
     notifyListeners();
     if (value) {
+      _falhouEm = null;
       await _salvar(() => _storage?.setMusicOn(value));
-      await _tocarDesejada();
+      await _sincronizar();
     } else {
-      _started = null;
-      await _seguro(_motor.stopMusic);
+      _precisaParar = true;
+      await _sincronizar();
       await _salvar(() => _storage?.setMusicOn(value));
     }
   }
@@ -79,7 +85,7 @@ class AudioService extends ChangeNotifier {
   Future<void> playMenuMusic() async {
     if (_track == menuTrack) return;
     _track = menuTrack;
-    await _tocarDesejada();
+    await _sincronizar();
   }
 
   Future<void> playMatchMusic(String matchId) async {
@@ -95,15 +101,13 @@ class AudioService extends ChangeNotifier {
     }
     if (_track == matchTracks[i]) return;
     _track = matchTracks[i];
-    await _tocarDesejada();
+    await _sincronizar();
   }
 
   Future<void> stopMusic() async {
     _track = null;
-    _pending = false;
-    _started = null;
-    _gen++;
-    await _seguro(_motor.stopMusic);
+    _precisaParar = true;
+    await _sincronizar();
   }
 
   Future<void> playSfx(Sfx sfx) async {
@@ -113,64 +117,90 @@ class AudioService extends ChangeNotifier {
 
   /// Chamado após um gesto do usuário: toca a música que ficou pendente.
   Future<void> unlock() async {
-    if (_pending && _inFlight == 0) await _tocarDesejada();
+    if (_rodando) return _runner;
+    if (!_pending) return;
+    _falhouEm = null;
+    await _sincronizar();
   }
 
   Future<void> pauseForBackground() async {
     _paused = true;
-    _gen++;
-    if (!_musicOn || _track == null || _started != _track) return;
-    await _seguro(_motor.pauseMusic);
+    await _sincronizar();
   }
 
   Future<void> resumeFromBackground() async {
     if (!_paused) return;
     _paused = false;
-    _gen++;
-    if (!_musicOn || _track == null || _inFlight > 0) return;
-    if (_started == _track) {
-      await _seguro(_motor.resumeMusic);
-    } else {
-      await _tocarDesejada();
+    _falhouEm = null;
+    await _sincronizar();
+  }
+
+  /// Leva o que está audível ao estado desejado (faixa, ligado, pausado).
+  /// Só um laço roda por vez, então as chamadas ao backend nunca se cruzam
+  /// e uma chamada antiga não sobrescreve uma mais nova.
+  Future<void> _sincronizar() {
+    if (_rodando) return _runner!;
+    final f = _executar();
+    if (_rodando) _runner = f;
+    return f;
+  }
+
+  Future<void> _executar() async {
+    _rodando = true;
+    try {
+      while (true) {
+        final acao = _proximaAcao();
+        if (acao == null) break;
+        await acao;
+      }
+    } finally {
+      _rodando = false;
+      _runner = null;
     }
   }
 
-  Future<void> _tocarDesejada() async {
+  Future<void>? _proximaAcao() {
     final track = _track;
-    if (track == null) return;
-    if (!_musicOn) {
+    if (!_musicOn || track == null) {
       _pending = false;
-      return;
+      if (_started == null && !_precisaParar) return null;
+      _precisaParar = false;
+      _started = null;
+      _backendPausado = false;
+      return _seguro(_motor.stopMusic);
     }
     if (_paused) {
-      // Aba escondida: só lembra; resumeFromBackground toca ao voltar.
+      // Aba escondida: nunca inicia faixa; pausa o que estiver audível.
       _pending = _started != track;
-      return;
+      if (_started == null || _backendPausado) return null;
+      _backendPausado = true;
+      return _seguro(_motor.pauseMusic);
     }
-    final gen = ++_gen;
-    _inFlight++;
-    var ok = true;
-    try {
-      await _motor.playLoop(track, volume: musicVolume);
-    } catch (_) {
-      ok = false;
-    }
-    _inFlight--;
-    if (ok) _started = track;
-    if (gen == _gen) {
-      _pending = !ok;
-      return;
-    }
-    // Chamada antiga: um comando mais novo já mudou o estado desejado.
-    if (ok) {
-      if (!_musicOn || _track == null) {
-        _started = null;
-        await _seguro(_motor.stopMusic);
-      } else if (_paused) {
-        await _seguro(_motor.pauseMusic);
+    if (_started != track) {
+      if (_falhouEm == track) {
+        _pending = true;
+        return null;
       }
-    } else if (_inFlight == 0 && _musicOn && _track != null) {
-      _pending = _started != _track;
+      return _tocar(track);
+    }
+    _pending = false;
+    if (_backendPausado) {
+      _backendPausado = false;
+      return _seguro(_motor.resumeMusic);
+    }
+    return null;
+  }
+
+  Future<void> _tocar(String track) async {
+    try {
+      await _motor
+          .playLoop(track, volume: musicVolume)
+          .timeout(_limitePlayLoop);
+      _started = track;
+      _backendPausado = false;
+      _falhouEm = null;
+    } catch (_) {
+      _falhouEm = track;
     }
   }
 
