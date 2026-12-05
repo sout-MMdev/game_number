@@ -18,7 +18,7 @@ class AudioService extends ChangeNotifier {
   })  : _motor = backend,
         _storage = storage,
         _random = random ?? Random(),
-        _limitePlayLoop = limitePlayLoop,
+        _limite = limitePlayLoop,
         _musicOn = storage?.musicOn ?? true,
         _sfxOn = storage?.sfxOn ?? true;
 
@@ -39,7 +39,7 @@ class AudioService extends ChangeNotifier {
   final AudioBackend _motor;
   final LocalStorage? _storage;
   final Random _random;
-  final Duration _limitePlayLoop;
+  final Duration _limite;
 
   bool _musicOn;
   bool _sfxOn;
@@ -195,7 +195,7 @@ class AudioService extends ChangeNotifier {
     try {
       await _motor
           .playLoop(track, volume: musicVolume)
-          .timeout(_limitePlayLoop);
+          .timeout(_limite);
       _started = track;
       _backendPausado = false;
       _falhouEm = null;
