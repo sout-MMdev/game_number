@@ -123,6 +123,7 @@ app.*.symbols
 !/dev/ci/**/Gemfile.lock
 
 # Firebase (gerados / locais)
+.firebase/
 lib/firebase_options.dart
 firebase.json
 .firebaserc

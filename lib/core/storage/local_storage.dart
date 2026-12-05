@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/game_models.dart';
@@ -9,6 +10,7 @@ class LocalStorage {
   static const _keyServerHost = 'rn_server_host';
   static const _keyLastNick = 'rn_last_nick';
   static const _keyLastColor = 'rn_last_color';
+  static const _keyThemeMode = 'rn_theme_mode';
 
   static String get defaultServerHost {
     if (kIsWeb && Uri.base.host.isNotEmpty) {
@@ -84,4 +86,16 @@ class LocalStorage {
     await _prefs.remove(_keyLastNick);
     await _prefs.remove(_keyLastColor);
   }
+
+  /// Modo de tema escolhido no aparelho; ausente ou inválido vale `system`.
+  ThemeMode get themeMode {
+    final raw = _prefs.getString(_keyThemeMode);
+    return ThemeMode.values.firstWhere(
+      (m) => m.name == raw,
+      orElse: () => ThemeMode.system,
+    );
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) =>
+      _prefs.setString(_keyThemeMode, mode.name);
 }
