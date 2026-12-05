@@ -52,7 +52,7 @@ Qualquer pessoa com internet abre **https://guess-the-number.web.app** e joga, c
 ### Endereços
 
 - App: `https://guess-the-number.web.app` (site `guess-the-number`).
-- Servidor: serviço web do Render chamado `guess-the-number-server`, em `https://guess-the-number-server.onrender.com`. Se o Render der outro endereço, esse endereço vai para a publicação do app (ver "App").
+- Servidor: serviço web do Render chamado `guess-the-number-server`, em `https://guess-the-number-server-ba0m.onrender.com`. Se o Render der outro endereço, esse endereço vai para a publicação do app (ver "App").
 
 ### Servidor no Render
 
@@ -111,7 +111,7 @@ Qualquer pessoa com internet abre **https://guess-the-number.web.app** e joga, c
 
 ### App
 
-- **Endereço fixo na versão publicada:** `--dart-define=SERVER_URL=https://guess-the-number-server.onrender.com`.
+- **Endereço fixo na versão publicada:** `--dart-define=SERVER_URL=https://guess-the-number-server-ba0m.onrender.com`.
   - Com ele definido:
     - REST usa esse endereço em `https`;
     - o WebSocket usa `wss://<mesmo host>/ws`;

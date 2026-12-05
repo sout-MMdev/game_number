@@ -21,7 +21,7 @@ void main() {
   test('publicado, ApiClient chama https no endereço configurado', () async {
     final urls = <Uri>[];
     final api = ApiClient(
-      host: 'https://guess-the-number-server.onrender.com',
+      host: 'https://guess-the-number-server-ba0m.onrender.com',
       idToken: () async => 'tok:u1',
       httpClient: MockClient((request) async {
         urls.add(request.url);
@@ -30,7 +30,7 @@ void main() {
     );
     expect(await api.checkHealth(), isTrue);
     expect(urls.single.toString(),
-        'https://guess-the-number-server.onrender.com/health');
+        'https://guess-the-number-server-ba0m.onrender.com/health');
   });
 
   test('chamadas levam o token no cabeçalho Authorization', () async {
