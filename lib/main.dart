@@ -2,6 +2,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/audio/audio_service.dart';
+import 'core/audio/audioplayers_backend.dart';
+import 'core/audio/music_director.dart';
 import 'core/config/app_config.dart';
 import 'core/auth/emulator_firebase_options.dart';
 import 'core/auth/firebase_auth_service.dart';
@@ -40,5 +43,8 @@ Future<void> main() async {
   );
   await controller.initialize();
 
-  runApp(GuessTheNumberApp(controller: controller));
+  final audio = AudioService(backend: AudioplayersBackend(), storage: storage);
+  MusicDirector(controller: controller, audio: audio).start();
+
+  runApp(GuessTheNumberApp(controller: controller, audio: audio));
 }

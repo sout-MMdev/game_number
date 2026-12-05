@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'core/audio/audio_scope.dart';
+import 'core/audio/audio_service.dart';
 import 'core/state/game_controller.dart';
 import 'core/theme/app_palette.dart';
 import 'core/theme/app_theme.dart';
@@ -19,17 +21,26 @@ final appRouteObserver = RouteObserver<ModalRoute<void>>();
 class GuessTheNumberApp extends StatelessWidget {
   final GameController controller;
 
-  const GuessTheNumberApp({super.key, required this.controller});
+  /// Sem serviço de áudio informado o app fica silencioso.
+  final AudioService? audio;
+
+  const GuessTheNumberApp({super.key, required this.controller, this.audio});
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: controller.themeModeListenable,
-      builder: (context, mode, _) => _buildApp(mode),
+    final servico = audio ?? _audioMudo;
+    return AudioScope(
+      audio: servico,
+      child: ValueListenableBuilder<ThemeMode>(
+        valueListenable: controller.themeModeListenable,
+        builder: (context, mode, _) => _buildApp(mode, servico),
+      ),
     );
   }
 
-  Widget _buildApp(ThemeMode mode) {
+  static final AudioService _audioMudo = AudioService.silent();
+
+  Widget _buildApp(ThemeMode mode, AudioService audio) {
     return MaterialApp(
       title: 'Guess the number',
       debugShowCheckedModeBanner: false,
@@ -43,17 +54,24 @@ class GuessTheNumberApp extends StatelessWidget {
         listenable: controller,
         builder: (context, _) {
           final waking = controller.showServerWake;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: ExcludeFocus(
-                  excluding: waking,
-                  child: child ?? const SizedBox.shrink(),
+          // O primeiro toque em qualquer lugar libera o áudio do navegador.
+          return Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => audio.unlock(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ExcludeFocus(
+                    excluding: waking,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
-              ),
-              if (waking)
-                Positioned.fill(child: ServerWakeScreen(controller: controller)),
-            ],
+                if (waking)
+                  Positioned.fill(
+                    child: ServerWakeScreen(controller: controller),
+                  ),
+              ],
+            ),
           );
         },
       ),
