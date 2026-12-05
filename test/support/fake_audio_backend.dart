@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:guess_the_number/core/audio/audio_backend.dart';
 
 /// Backend falso: registra as chamadas e pode ser configurado para lançar.
@@ -7,6 +9,10 @@ class FakeAudioBackend implements AudioBackend {
   bool falhaNoPlaySfx = false;
   bool falhaNosDemais = false;
 
+  /// Com isto ligado, cada playLoop espera um Completer de [portoes].
+  bool segurarPlayLoop = false;
+  final List<Completer<void>> portoes = [];
+
   void _demais() {
     if (falhaNosDemais) throw StateError('falha simulada');
   }
@@ -14,6 +20,11 @@ class FakeAudioBackend implements AudioBackend {
   @override
   Future<void> playLoop(String asset, {required double volume}) async {
     if (falhaNoPlayLoop) throw StateError('falha simulada');
+    if (segurarPlayLoop) {
+      final c = Completer<void>();
+      portoes.add(c);
+      await c.future;
+    }
     calls.add('loop:$asset@$volume');
   }
 

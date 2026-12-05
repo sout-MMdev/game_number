@@ -8,7 +8,6 @@ class AudioplayersBackend implements AudioBackend {
   AudioplayersBackend() {
     // Os assets ficam em `src/`, não em `assets/`: prefixo vazio.
     _music.audioCache = AudioCache(prefix: '');
-    _music.setReleaseMode(ReleaseMode.loop);
   }
 
   final AudioPlayer _music = AudioPlayer();

@@ -41,10 +41,14 @@ class AudioService extends ChangeNotifier {
   bool _musicOn;
   bool _sfxOn;
   String? _track; // faixa desejada da cena atual
-  String? _matchId;
+  String? _lastMatchId; // última partida que ganhou faixa
+  int? _lastMatchIndex; // índice dessa faixa no rodízio
   int? _nextIndex; // próximo índice do rodízio (null até o sorteio)
+  String? _started; // faixa que o backend já começou (tocando ou pausada)
   bool _pending = false; // há faixa desejada que ainda não tocou
-  bool _paused = false;
+  bool _paused = false; // aba em segundo plano
+  int _gen = 0; // muda a cada comando que invalida playLoops em andamento
+  int _inFlight = 0; // playLoops ainda não concluídos
 
   bool get musicOn => _musicOn;
   bool get sfxOn => _sfxOn;
@@ -53,15 +57,15 @@ class AudioService extends ChangeNotifier {
   Future<void> setMusicOn(bool value) async {
     if (_musicOn == value) return;
     _musicOn = value;
+    _gen++;
     notifyListeners();
-    try {
-      await _storage?.setMusicOn(value);
-    } catch (_) {}
     if (value) {
+      await _salvar(() => _storage?.setMusicOn(value));
       await _tocarDesejada();
     } else {
-      _paused = false;
+      _started = null;
       await _seguro(_motor.stopMusic);
+      await _salvar(() => _storage?.setMusicOn(value));
     }
   }
 
@@ -69,32 +73,36 @@ class AudioService extends ChangeNotifier {
     if (_sfxOn == value) return;
     _sfxOn = value;
     notifyListeners();
-    try {
-      await _storage?.setSfxOn(value);
-    } catch (_) {}
+    await _salvar(() => _storage?.setSfxOn(value));
   }
 
   Future<void> playMenuMusic() async {
-    if (_track == menuTrack && _matchId == null) return;
-    _matchId = null;
+    if (_track == menuTrack) return;
     _track = menuTrack;
     await _tocarDesejada();
   }
 
   Future<void> playMatchMusic(String matchId) async {
-    if (_matchId == matchId) return;
-    _matchId = matchId;
-    final i = (_nextIndex ?? _random.nextInt(matchTracks.length)) %
-        matchTracks.length;
-    _nextIndex = (i + 1) % matchTracks.length;
+    final int i;
+    if (matchId == _lastMatchId) {
+      i = _lastMatchIndex!;
+    } else {
+      i = (_nextIndex ?? _random.nextInt(matchTracks.length)) %
+          matchTracks.length;
+      _nextIndex = (i + 1) % matchTracks.length;
+      _lastMatchId = matchId;
+      _lastMatchIndex = i;
+    }
+    if (_track == matchTracks[i]) return;
     _track = matchTracks[i];
     await _tocarDesejada();
   }
 
   Future<void> stopMusic() async {
     _track = null;
-    _matchId = null;
     _pending = false;
+    _started = null;
+    _gen++;
     await _seguro(_motor.stopMusic);
   }
 
@@ -105,20 +113,26 @@ class AudioService extends ChangeNotifier {
 
   /// Chamado após um gesto do usuário: toca a música que ficou pendente.
   Future<void> unlock() async {
-    if (_pending) await _tocarDesejada();
+    if (_pending && _inFlight == 0) await _tocarDesejada();
   }
 
   Future<void> pauseForBackground() async {
     _paused = true;
-    if (!_musicOn || _track == null || _pending) return;
+    _gen++;
+    if (!_musicOn || _track == null || _started != _track) return;
     await _seguro(_motor.pauseMusic);
   }
 
   Future<void> resumeFromBackground() async {
     if (!_paused) return;
     _paused = false;
-    if (!_musicOn || _track == null || _pending) return;
-    await _seguro(_motor.resumeMusic);
+    _gen++;
+    if (!_musicOn || _track == null || _inFlight > 0) return;
+    if (_started == _track) {
+      await _seguro(_motor.resumeMusic);
+    } else {
+      await _tocarDesejada();
+    }
   }
 
   Future<void> _tocarDesejada() async {
@@ -128,13 +142,42 @@ class AudioService extends ChangeNotifier {
       _pending = false;
       return;
     }
-    _paused = false;
+    if (_paused) {
+      // Aba escondida: só lembra; resumeFromBackground toca ao voltar.
+      _pending = _started != track;
+      return;
+    }
+    final gen = ++_gen;
+    _inFlight++;
+    var ok = true;
     try {
       await _motor.playLoop(track, volume: musicVolume);
-      _pending = false;
     } catch (_) {
-      _pending = true;
+      ok = false;
     }
+    _inFlight--;
+    if (ok) _started = track;
+    if (gen == _gen) {
+      _pending = !ok;
+      return;
+    }
+    // Chamada antiga: um comando mais novo já mudou o estado desejado.
+    if (ok) {
+      if (!_musicOn || _track == null) {
+        _started = null;
+        await _seguro(_motor.stopMusic);
+      } else if (_paused) {
+        await _seguro(_motor.pauseMusic);
+      }
+    } else if (_inFlight == 0 && _musicOn && _track != null) {
+      _pending = _started != _track;
+    }
+  }
+
+  Future<void> _salvar(Future<void>? Function() acao) async {
+    try {
+      await acao();
+    } catch (_) {}
   }
 
   Future<void> _seguro(Future<void> Function() acao) async {

@@ -179,4 +179,109 @@ void main() {
     await s.resumeFromBackground();
     await s.stopMusic();
   });
+
+  group('corridas e segundo plano', () {
+    test('desligar a música durante o playLoop não deixa música tocando',
+        () async {
+      final s = await criar();
+      backend.segurarPlayLoop = true;
+      final f = s.playMenuMusic();
+      await s.setMusicOn(false);
+      backend.portoes[0].complete();
+      await f;
+      expect(backend.calls.last, 'stop');
+    });
+
+    test('parar durante o playLoop não deixa música tocando', () async {
+      final s = await criar();
+      backend.segurarPlayLoop = true;
+      final f = s.playMenuMusic();
+      await s.stopMusic();
+      backend.portoes[0].complete();
+      await f;
+      expect(backend.calls.last, 'stop');
+    });
+
+    test('falha atrasada de chamada antiga não deixa pendente', () async {
+      final s = await criar();
+      backend.segurarPlayLoop = true;
+      final a = s.playMatchMusic('a');
+      final b = s.playMatchMusic('b');
+      backend.portoes[1].complete();
+      await b;
+      backend.portoes[0].completeError(StateError('falha atrasada'));
+      await a;
+      backend.calls.clear();
+      await s.unlock();
+      expect(backend.calls, isEmpty);
+    });
+
+    test('sucesso atrasado de chamada antiga não limpa a pendência da nova',
+        () async {
+      final s = await criar();
+      backend.segurarPlayLoop = true;
+      final a = s.playMatchMusic('a');
+      final b = s.playMatchMusic('b');
+      backend.portoes[1].completeError(StateError('falha'));
+      await b;
+      backend.portoes[0].complete();
+      await a;
+      backend.segurarPlayLoop = false;
+      backend.calls.clear();
+      await s.unlock();
+      expect(backend.calls, [_loop(AudioService.matchTracks[1])]);
+    });
+
+    test('toques rápidos seguidos chamam playLoop uma vez só', () async {
+      final s = await criar();
+      backend.falhaNoPlayLoop = true;
+      await s.playMenuMusic();
+      backend.falhaNoPlayLoop = false;
+      backend.segurarPlayLoop = true;
+      final f = [s.unlock(), s.unlock(), s.unlock()];
+      expect(backend.portoes, hasLength(1));
+      backend.portoes[0].complete();
+      await Future.wait(f);
+      expect(backend.calls, [_loop(AudioService.menuTrack)]);
+    });
+
+    test('trocar de faixa com a aba escondida não toca até voltar', () async {
+      final s = await criar();
+      await s.playMenuMusic();
+      await s.pauseForBackground();
+      backend.calls.clear();
+      await s.playMatchMusic('a');
+      expect(backend.calls, isEmpty);
+      await s.resumeFromBackground();
+      expect(backend.calls, [_loop(AudioService.matchTracks[0])]);
+    });
+
+    test('religar a música com a aba escondida só toca ao voltar', () async {
+      final s = await criar();
+      await s.playMenuMusic();
+      await s.setMusicOn(false);
+      await s.pauseForBackground();
+      backend.calls.clear();
+      await s.setMusicOn(true);
+      expect(backend.calls, isEmpty);
+      await s.resumeFromBackground();
+      expect(backend.calls, [_loop(AudioService.menuTrack)]);
+    });
+
+    test('mesma partida depois do menu volta para a mesma faixa', () async {
+      final s = await criar(sorteio: 1);
+      final t = AudioService.matchTracks;
+      await s.playMatchMusic('a');
+      await s.playMenuMusic();
+      await s.playMatchMusic('a');
+      await s.stopMusic();
+      await s.playMatchMusic('a');
+      await s.playMatchMusic('b');
+      expect(
+        backend.calls.where((c) => c.startsWith('loop')).toList(),
+        [_loop(t[1]), _loop(AudioService.menuTrack), _loop(t[1]), _loop(t[1]),
+         _loop(t[2])],
+      );
+    });
+  });
 }
