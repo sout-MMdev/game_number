@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'package:flutter/widgets.dart';
 
 import '../../models/game_models.dart';
