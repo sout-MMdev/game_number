@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'core/audio/audio_service.dart';
-import 'core/audio/audioplayers_backend.dart';
+import 'core/audio/criar_backend.dart';
 import 'core/audio/music_director.dart';
 import 'core/config/app_config.dart';
 import 'core/auth/auth_domain.dart';
@@ -53,7 +53,7 @@ Future<void> main() async {
   await controller.initialize();
 
   final audio = AudioService(
-    backend: AudioplayersBackend(),
+    backend: criarBackendDeAudio(),
     storage: storage,
     exigeToqueInicial: kIsWeb,
   );

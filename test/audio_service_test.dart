@@ -358,5 +358,44 @@ void main() {
       await s.playMenuMusic();
       expect(backend.calls, [_loop(AudioService.menuTrack)]);
     });
+
+    // O iPhone só libera o som dentro do próprio toque: nada pode esperar
+    // entre o unlock e o motor.
+    test('cada unlock desbloqueia o motor na hora, sem espera', () async {
+      final s = await criar(exigeToque: true);
+      final primeiro = s.unlock();
+      expect(backend.desbloqueios, 1);
+      final segundo = s.unlock();
+      expect(backend.desbloqueios, 2);
+      await Future.wait([primeiro, segundo]);
+      expect(backend.calls, isEmpty);
+    });
+
+    test('o toque já chama o playLoop da faixa pendente, sem espera',
+        () async {
+      final s = await criar(exigeToque: true);
+      await s.playMenuMusic();
+      final primeiro = s.unlock();
+      expect(backend.calls, [_loop(AudioService.menuTrack)]);
+      await primeiro;
+
+      // Faixa recusada fica pendente; o próximo toque tenta na hora.
+      await s.playMatchMusic('a');
+      backend.falhaNoPlayLoop = true;
+      await s.playMenuMusic();
+      backend.falhaNoPlayLoop = false;
+      final segundo = s.unlock();
+      expect(backend.calls.last, _loop(AudioService.menuTrack));
+      await segundo;
+    });
+
+    test('falha ao desbloquear o motor não escapa e a música toca', () async {
+      final s = await criar(exigeToque: true);
+      backend.falhaNoDesbloquear = true;
+      await s.playMenuMusic();
+      await s.unlock();
+      expect(backend.desbloqueios, 1);
+      expect(backend.calls, [_loop(AudioService.menuTrack)]);
+    });
   });
 }

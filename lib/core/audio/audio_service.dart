@@ -119,7 +119,14 @@ class AudioService extends ChangeNotifier {
   }
 
   /// Chamado após um gesto do usuário: toca a música que ficou pendente.
+  ///
+  /// Tudo até o `playLoop` roda de forma síncrona, ainda dentro do toque
+  /// (o iPhone só libera o som que nasce no próprio gesto): não pôr `await`
+  /// antes de [AudioBackend.desbloquear] nem antes de [_sincronizar].
   Future<void> unlock() async {
+    try {
+      _motor.desbloquear();
+    } catch (_) {}
     if (!_destravado) {
       _destravado = true;
       _falhouEm = null;

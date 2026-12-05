@@ -40,6 +40,10 @@ class AudioplayersBackend implements AudioBackend {
     } catch (_) {}
   }
 
+  /// Fora da web (Android/iOS nativos) não há trava de gesto: nada a fazer.
+  @override
+  void desbloquear() {}
+
   @override
   Future<void> playLoop(String asset, {required double volume}) async {
     await _music.setReleaseMode(ReleaseMode.loop);

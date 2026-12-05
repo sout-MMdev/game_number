@@ -8,6 +8,11 @@ class FakeAudioBackend implements AudioBackend {
   bool falhaNoPlayLoop = false;
   bool falhaNoPlaySfx = false;
   bool falhaNosDemais = false;
+  bool falhaNoDesbloquear = false;
+
+  /// Quantas vezes [desbloquear] foi chamado (fora de [calls] de propósito:
+  /// os outros testes conferem [calls] por inteiro).
+  int desbloqueios = 0;
 
   /// Com isto ligado, cada playLoop espera um Completer de [portoes].
   bool segurarPlayLoop = false;
@@ -15,6 +20,12 @@ class FakeAudioBackend implements AudioBackend {
 
   void _demais() {
     if (falhaNosDemais) throw StateError('falha simulada');
+  }
+
+  @override
+  void desbloquear() {
+    desbloqueios++;
+    if (falhaNoDesbloquear) throw StateError('falha simulada');
   }
 
   @override
