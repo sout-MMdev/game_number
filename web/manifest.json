@@ -1,6 +1,6 @@
 {
     "name": "Guess the number",
-    "short_name": "Guess the number",
+    "short_name": "Guess!",
     "id": "/",
     "start_url": ".",
     "display": "standalone",

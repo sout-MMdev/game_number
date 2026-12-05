@@ -53,6 +53,8 @@ void main() {
     expect(m['theme_color'], '#0F1322');
     expect(m['display'], 'standalone');
     expect(m['name'], 'Guess the number');
+    // Nome curto embaixo do ícone (a tela inicial corta perto de 12 letras).
+    expect(m['short_name'], 'Guess!');
     final srcs = (m['icons'] as List).map((i) => (i as Map)['src']).toSet();
     expect(srcs, {
       'icons/Icon-192.png',
@@ -65,6 +67,7 @@ void main() {
   test('index.html tem metas de app e captura da instalação', () {
     final html = File('web/index.html').readAsStringSync();
     expect(html, contains('name="apple-mobile-web-app-capable" content="yes"'));
+    expect(html, contains('name="apple-mobile-web-app-title" content="Guess!"'));
     expect(html,
         contains('rel="apple-touch-icon" href="icons/apple-touch-icon.png"'));
     expect(
