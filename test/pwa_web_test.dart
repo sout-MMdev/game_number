@@ -76,5 +76,8 @@ void main() {
     expect(html, contains('beforeinstallprompt'));
     expect(html, contains('appinstalled'));
     expect(html, contains('gtnInstallPrompt'));
+    expect(html, contains('gtn-instalacao'));
+    expect(html, contains('pageshow'));
+    expect(html, contains('persisted'));
   });
 }

@@ -91,7 +91,8 @@ class PortaDeAudioWeb implements PortaDeAudio {
     final ctx = _contexto();
     final el = _elemento(ctx);
     _ganhoDaMusica!.gain.value = volume;
-    if (url != _url) {
+    // Depois de um erro de carga o elemento só volta a tocar com src novo.
+    if (url != _url || el.error != null) {
       el.src = url;
       _url = url;
       el.currentTime = 0;

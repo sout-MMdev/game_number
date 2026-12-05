@@ -44,6 +44,8 @@ String? authErrorMessage(String code) {
     case 'user-disabled':
       return 'Esta conta foi desativada.';
     case 'popup-closed-by-user':
+    case 'redirect-cancelled-by-user':
+    case 'user-cancelled':
     case 'cancelled-popup-request':
       return null;
     default:

@@ -59,9 +59,16 @@
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       window.gtnInstallPrompt = e;
+      window.dispatchEvent(new Event('gtn-instalacao'));
     });
     window.addEventListener('appinstalled', function () {
       window.gtnInstallPrompt = null;
+      window.dispatchEvent(new Event('gtn-instalacao'));
+    });
+    // Voltando do Google pelo botão "voltar" o navegador pode restaurar a
+    // página congelada (login travado); recarrega para recomeçar limpo.
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) { location.reload(); }
     });
   </script>
   <script src="flutter_bootstrap.js" async></script>

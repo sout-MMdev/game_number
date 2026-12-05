@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guess_the_number/core/auth/auth_service.dart';
@@ -6,6 +8,7 @@ import 'package:guess_the_number/core/auth/firebase_auth_service.dart';
 class _AuthFalso implements FirebaseAuth {
   final List<String> chamadas = [];
   Object? erroDoRedirect;
+  bool redirectTravado = false;
 
   @override
   Future<void> setLanguageCode(String? languageCode) async {}
@@ -24,6 +27,7 @@ class _AuthFalso implements FirebaseAuth {
   @override
   Future<UserCredential> getRedirectResult() async {
     chamadas.add('getRedirectResult');
+    if (redirectTravado) return Completer<UserCredential>().future;
     final erro = erroDoRedirect;
     if (erro != null) throw erro;
     return _semResultado;
@@ -94,5 +98,26 @@ void main() {
     final s = FirebaseAuthService(auth: auth, web: false);
     await s.init();
     expect(auth.chamadas, isNot(contains('getRedirectResult')));
+  });
+
+  for (final codigo in ['redirect-cancelled-by-user', 'user-cancelled']) {
+    test('cancelar o Google ($codigo) no redirecionamento é silencioso', () async {
+      final auth = _AuthFalso()
+        ..erroDoRedirect = FirebaseAuthException(code: codigo);
+      final s = FirebaseAuthService(auth: auth, web: true);
+      await s.init();
+      expect(s.takeRedirectError(), isNull);
+    });
+  }
+
+  test('getRedirectResult que nunca responde: init termina no prazo', () async {
+    final auth = _AuthFalso()..redirectTravado = true;
+    final s = FirebaseAuthService(
+      auth: auth,
+      web: true,
+      prazoDoRedirecionamento: const Duration(milliseconds: 50),
+    );
+    await s.init();
+    expect(s.takeRedirectError(), isNull);
   });
 }

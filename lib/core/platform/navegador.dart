@@ -1,3 +1,5 @@
+import 'dart:async';
+
 export 'navegador_stub.dart' if (dart.library.js_interop) 'navegador_web.dart';
 
 /// O que o app precisa saber do navegador onde roda (só faz sentido na web).
@@ -17,6 +19,9 @@ abstract class Navegador {
 
   /// Abre o aviso de instalação do navegador; true se a pessoa aceitou.
   Future<bool> pedirInstalacao();
+
+  /// Avisa quando a oferta de instalação (ou o estado de instalado) mudou.
+  Stream<void> get mudancas;
 }
 
 /// [Navegador] de valores fixos: padrão da VM e dublê de testes.
@@ -28,11 +33,19 @@ class NavegadorFixo implements Navegador {
   @override
   final bool android;
   @override
-  final bool instalado;
+  bool instalado;
   @override
   final String host;
   @override
-  final bool podePedirInstalacao;
+  bool podePedirInstalacao;
+
+  final StreamController<void> _mudancas = StreamController<void>.broadcast(sync: true);
+
+  @override
+  Stream<void> get mudancas => _mudancas.stream;
+
+  /// Simula o navegador avisando que algo mudou.
+  void avisarMudanca() => _mudancas.add(null);
 
   /// O que [pedirInstalacao] devolve.
   final bool aceitarInstalacao;
@@ -53,6 +66,8 @@ class NavegadorFixo implements Navegador {
   @override
   Future<bool> pedirInstalacao() async {
     pedidosDeInstalacao++;
+    // Como no navegador: a oferta vale uma vez só.
+    podePedirInstalacao = false;
     return aceitarInstalacao;
   }
 }

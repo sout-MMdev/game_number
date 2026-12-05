@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -13,6 +14,24 @@ extension type _EventoDeInstalacao._(JSObject _) implements JSObject {
 
 /// [Navegador] sobre o navegador de verdade. Nada aqui pode lançar erro.
 class NavegadorWeb implements Navegador {
+  final StreamController<void> _mudancas = StreamController<void>.broadcast();
+  bool _ouvindo = false;
+
+  /// `web/index.html` dispara 'gtn-instalacao' quando a oferta muda.
+  @override
+  Stream<void> get mudancas {
+    if (!_ouvindo) {
+      _ouvindo = true;
+      _tentar(() {
+        web.window.addEventListener(
+          'gtn-instalacao',
+          ((web.Event _) => _mudancas.add(null)).toJS,
+        );
+      }, null);
+    }
+    return _mudancas.stream;
+  }
+
   String get _agente => _tentar(() => web.window.navigator.userAgent, '');
 
   @override

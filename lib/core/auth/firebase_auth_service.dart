@@ -15,12 +15,16 @@ class FirebaseAuthService implements AuthService {
   /// Roda no navegador (padrão: [kIsWeb]); fora dele o Google não está
   /// disponível.
   final bool web;
+
+  /// Tempo máximo esperando o resultado do redirecionamento no início.
+  final Duration prazoDoRedirecionamento;
   String? _redirectError;
 
   FirebaseAuthService({
     FirebaseAuth? auth,
     this.usarRedirecionamento = false,
     this.web = kIsWeb,
+    this.prazoDoRedirecionamento = const Duration(seconds: 15),
   }) : _auth = auth ?? FirebaseAuth.instance;
 
   /// Configura idioma e emulador; aguardar antes de usar o serviço.
@@ -32,7 +36,7 @@ class FirebaseAuthService implements AuthService {
     if (web) {
       // Ao voltar do Google (redirecionamento) o resultado só chega aqui.
       try {
-        await _auth.getRedirectResult();
+        await _auth.getRedirectResult().timeout(prazoDoRedirecionamento);
       } on FirebaseAuthException catch (e) {
         _redirectError = authErrorMessage(e.code);
       } catch (_) {

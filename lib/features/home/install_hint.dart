@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/platform/navegador.dart';
@@ -30,10 +32,42 @@ class InstallHint extends StatefulWidget {
 
 class _InstallHintState extends State<InstallHint> {
   bool _escondida = false;
+  StreamSubscription<void>? _assinatura;
+
+  @override
+  void initState() {
+    super.initState();
+    _assinar();
+  }
+
+  @override
+  void didUpdateWidget(InstallHint antigo) {
+    super.didUpdateWidget(antigo);
+    if (antigo.navegador != widget.navegador) {
+      _assinatura?.cancel();
+      _assinar();
+    }
+  }
+
+  void _assinar() {
+    _assinatura = widget.navegador.mudancas.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _assinatura?.cancel();
+    super.dispose();
+  }
 
   Future<void> _instalar() async {
     final aceitou = await widget.navegador.pedirInstalacao();
-    if (aceitou && mounted) setState(() => _escondida = true);
+    if (!mounted) return;
+    // A oferta some depois do aviso: relê a visibilidade.
+    setState(() {
+      if (aceitou) _escondida = true;
+    });
   }
 
   Future<void> _fechar() async {
@@ -69,7 +103,7 @@ class _InstallHintState extends State<InstallHint> {
                 children: [
                   Text(
                     iPhone
-                        ? 'Para instalar: toque em Compartilhar e depois em "Adicionar à Tela de Início".'
+                        ? 'Para instalar: toque em Compartilhar (ou em "⋯" e depois Compartilhar) e escolha "Adicionar à Tela de Início".'
                         : 'Instale o jogo para abrir pela tela inicial.',
                     style: TextStyle(fontSize: 13, color: palette.textPrimary),
                   ),

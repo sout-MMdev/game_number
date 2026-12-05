@@ -83,6 +83,39 @@ void main() {
       expect(find.byKey(const Key('install-hint')), findsOneWidget);
       expect(find.textContaining('Adicionar à Tela de Início'), findsOneWidget);
       expect(find.byKey(const Key('install-hint-button')), findsNothing);
+      expect(find.textContaining('"⋯" e depois Compartilhar'), findsOneWidget);
+    });
+
+    testWidgets('Android: a dica aparece quando o Chrome oferece e some ao instalar', (
+      tester,
+    ) async {
+      final n = NavegadorFixo(celular: true, android: true);
+      await tester.pumpWidget(_hint(n));
+      expect(find.byKey(const Key('install-hint')), findsNothing);
+      n.podePedirInstalacao = true;
+      n.avisarMudanca();
+      await tester.pump();
+      expect(find.byKey(const Key('install-hint')), findsOneWidget);
+      expect(find.byKey(const Key('install-hint-button')), findsOneWidget);
+      n.instalado = true;
+      n.podePedirInstalacao = false;
+      n.avisarMudanca();
+      await tester.pump();
+      expect(find.byKey(const Key('install-hint')), findsNothing);
+    });
+
+    testWidgets('Android: recusar a instalação esconde a dica', (tester) async {
+      final n = NavegadorFixo(
+        celular: true,
+        android: true,
+        podePedirInstalacao: true,
+        aceitarInstalacao: false,
+      );
+      await tester.pumpWidget(_hint(n));
+      await tester.tap(find.byKey(const Key('install-hint-button')));
+      await tester.pumpAndSettle();
+      expect(n.pedidosDeInstalacao, 1);
+      expect(find.byKey(const Key('install-hint')), findsNothing);
     });
 
     testWidgets('Android: botão pede a instalação e a dica some ao aceitar', (
@@ -140,6 +173,30 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('install-hint')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tela inicial 360x740 com botão (Android), tema ${dark ? 'escuro' : 'claro'}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = await _controller({
+        'rn_theme_mode': dark ? 'dark' : 'light',
+      });
+      await tester.pumpWidget(
+        GuessTheNumberApp(
+          controller: controller,
+          navegador: NavegadorFixo(
+            celular: true,
+            android: true,
+            podePedirInstalacao: true,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('install-hint-button')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
